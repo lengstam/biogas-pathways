@@ -20,14 +20,14 @@ from scenario_simulation import Scenario
 
 """ Defining technological pathways """
 # Methane conversion technologies (all not implemented)
-    # Upgrading: amine scrubbing (as_upgr), membrane (mem_upgr)
-    # Methanation: biological biogas (bg_meth_bio), catalytic biogas (bg_meth_cat), biological DAC (dac_meth_bio), catalytic DAC (dac_meth_cat)
+    # Upgrading: amine scrubbing (upgr_as), membrane (upgr_me)
+    # Methanation: (meth) + biological (bio) or catalytic (cat) + biogas (bg) or direct air capture (dac) + electrolyzer type (pem) or (alk)
 # Hydrogen conversion technologies (all not implemented)
-    # Steam methane reforming: biogas (bg_smr), biomethane (bm_smr), biogas electrified (bg_esmr), biomethane electrified (bm_esmr)
-    # Methane pyrolysis: biomethane plasma (bm_pmp)
-    # Electrolysis: proton-exchange membrane (pem_elz), alkaline (alk_elz)
+    # Steam methane reforming: biogas (smr_gf_bg), biomethane (smr_gf_bm), biogas electrified (smr_el_bg), biomethane electrified (smr_el_bm)
+    # Methane pyrolysis: plasma (mp_pla)
+    # Electrolysis: proton-exchange membrane (elz_pem), alkaline (elz_alk)
 
-conversion = []
+conversion = ['upgr_as','meth_bio_bg_pem','smr_gf_bg','smr_el_bm','mp_pla']
 
 # Distribution technologies (all not implemented)
     # Road: compressed gas (cmp_road), liquefied gas (liq_road)
@@ -50,7 +50,7 @@ gas = ['ch4','h2']
 # Electricity: low intermittency (li), high intermittency (hi)
 el = ['li','hi']
 # Carbon: less developed low value (low), more developed high value (high)
-carbon = ['low','high']
+carbon = ['low','hgh']
 # Location/distance: on-site (ons), short (srt), long (lng) [for on-site, is some transport there needed? either gas or substrate?]
 distance = ['ons','srt','lng']
 # Time: short-term (st), mid-term (mt), long-term (lt)
@@ -61,11 +61,13 @@ options = [biogas, gas, el, carbon, distance, time]
 all_scenarios = [list(i) for i in product(*options)]
 scenarios = {f"S{i}": Scenario(f"Scenario {i}", *scen, conversion, distribution, end_use) for i, scen in enumerate(all_scenarios, start=1)}
 
-# Calculate XX for each scenario
+# Analyze pathway performance in each scenario
 for name, scen in scenarios.items():
-    scen.calcsXX() 
+    scen.analysis()
 
 
+
+# Plot...
 
 
 

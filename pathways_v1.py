@@ -263,7 +263,7 @@ upgr_bg_st_capex = bg_st_capex_cost * bg_st_days * 24 * bg_ch4_hr * 16 / 1000000
 upgr_bg_st_opex = upgr_bg_st_capex * bg_st_opex_fix / 100 # [€/yr]
 
 # Methanation (what kind of storage?) SHOULD ONLY BE A H2 STORAGE?
-meth_elz_capex = elz_capex_ref * elz_capex_cost * ((meth_el_hr/elz_capex_ref)**elz_sf) # [€]
+meth_elz_capex = elz_capex_ref * elz_capex_cost * ((meth_elz_el_hr/elz_capex_ref)**elz_sf) # [€]
 meth_elz_opex = meth_elz_capex * elz_opex_fix / 100 # [€/yr]
 meth_elz_el_cost = meth_elz_el_yr * el_price / 1000 # [€/yr]
 meth_elz_opex_tot = meth_elz_opex + meth_elz_el_cost # [€/yr]
