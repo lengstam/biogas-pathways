@@ -12,11 +12,12 @@ Version: 0.1
 
 """
 Comments:
-    -
+    - MP achieves clearly highest emission reduction, why?
 """
 
 from itertools import product
 from scenario_simulation import Scenario
+import matplotlib.pyplot as plt
 
 """ Defining technological pathways """
 # Methane conversion technologies (all not implemented)
@@ -30,17 +31,17 @@ from scenario_simulation import Scenario
 conversion = ['upgr_as','meth_bio_bg_pem','smr_gf_bg','smr_el_bm','mp_pla']
 
 # Distribution technologies (all not implemented)
-    # Road: compressed gas (cmp_road), liquefied gas (liq_road)
-    # Grid: existing grid (ext_grid), new grid (new_grid) [should pressure vary?]
+    # Road: compressed gas (road_cmp), liquefied gas (road_liq)
+    # Grid: existing grid (grid_ext), new grid (grid_new) [should pressure vary?]
     
-distribution = []
+distribution = ['road_liq']
 
 # End-uses (all not implemented)
     # Transport: heavy-duty road (hdr), maritime shipping (shp; H2 > methanol?)
     # Industry: heat (heat_ind), steel (st_ind), ammonia (nh3_ind), methanol (meoh_ind)
     # Electricity: balancing/peak demand (bal_el), combined heat and power (chp)
     
-end_use = []
+end_use = ['hdr']
 
 """ Defining background system scenarios """
 # Biogas: small-scale (sml), large-scale (lrg)
@@ -65,9 +66,30 @@ scenarios = {f"S{i}": Scenario(f"Scenario {i}", *scen, conversion, distribution,
 for name, scen in scenarios.items():
     scen.analysis()
 
-
-
-# Plot...
+# Plot cost vs. emissions savings
+scen_plot = ['lrg', 'h2', 'li', 'hgh', 'ons']
+pw_plot = ['smr']
+fig = plt.subplots()
+plt.axhline(0, color='gray')
+for scen in scenarios:
+    for pw in scenarios[scen].pathways:
+        # Define specific scenario parameters to highlight
+        if all(x in scenarios[scen].full_scenario for x in scen_plot):
+            # Define specific pathway to highlight
+            if all(x in pw for x in pw_plot):
+                plt.plot(-scenarios[scen].pathways[pw]['CI reduction'], scenarios[scen].pathways[pw]['Cost change'], marker='o', color='red', markersize=7)
+        # Define gas
+        if 'upgr' in pw or 'meth' in pw:
+            color = 'forestgreen'
+        elif 'smr' in pw or 'mp' in pw:
+            color = 'steelblue'
+        # Plot
+        plt.plot(-scenarios[scen].pathways[pw]['CI reduction'], scenarios[scen].pathways[pw]['Cost change'], marker='o', color=color, markersize=5)
+plt.xlim(-1,0)
+plt.ylim(-200,500)
+plt.xlabel('Emission reduction [kgCO2eq/MWh]')
+plt.ylabel('Cost difference [€/MWh]')
+plt.show()
 
 
 

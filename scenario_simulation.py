@@ -135,6 +135,7 @@ class Scenario():
         self.carbon_scen = carbon
         self.distance_scen = distance
         self.time_scen = time
+        self.full_scenario = name+'_'+biogas+'_'+gas+'_'+el+'_'+carbon+'_'+distance+'_'+time
         # Pathways
         self.conversion = conversion
         self.distribution = distribution
@@ -142,7 +143,7 @@ class Scenario():
         
 
     def describe(self):
-        return f"{self.name}: Biogas: {self.biogas_scen}, Gas infrastructure: {self.gas_scen}, Electricity: {self.el_scen}, Carbon: {self.carbon:scen}, Distance: {self.distance_scen}, Time: {self.time_scen}"
+        return f"{self.name}: Biogas: {self.biogas_scen}, Gas infrastructure: {self.gas_scen}, Electricity: {self.el_scen}, Carbon: {self.carbon_scen}, Distance: {self.distance_scen}, Time: {self.time_scen}"
 
     
     # Define functions for calculating what is now in "pathways_v1"
@@ -215,7 +216,7 @@ class Scenario():
         #     self.mpc_chain_leakage = 0.1
         #     self.mpc_cdr_cost = 10 # [€/tMPC] 
     
-        # Distance
+        # Distance (currently not using distances directly)
         if self.distance_scen == "ons":
             self.distr_dist = 0 # [km]
         elif self.distance_scen == "srt":
@@ -254,20 +255,74 @@ class Scenario():
             elif 'mp' in conv:
                 mp_tech = conv.split('_')[1] # What MP technology?
                 self.conversions[conv] = paths.Pyrolysis(mp_tech)
+                
+            
+        # Create distribution technologies
+        self.distributions = {}
+        for dist in self.distribution: # THIS COULD BE BASED ON GAS SCENARIO INSTEAD
+            # Liquefied road distribution
+            if 'road' in dist:
+                road_tech = dist.split('_')[1]
+                self.distributions[dist] = paths.Road(road_tech, self.distance_scen)
+            # Compressed gas distribution
+            
+            # Gas grid distribution
+            
+            # On-site use
+            
+            
+        # Create end-uses
+        self.end_uses = {}
+        for use in self.end_use:
+            # Heavy-duty road transport
+            if 'hdr' in use:
+                self.end_uses[use] = paths.Trucks()
+            # Maritime transport
+            
+            # Etc...
                         
         
-        # Calculate conversion costs and climate impact
+        self.pathways = {}
+        # Calculate pathway cost and climate impact (consider what data to save in dictionary)
         for conv in self.conversions:
-            # Simulate conversion system operation
-            self.conversions[conv].operation(self.flh, self.bg_flh, self.bg_size, self.bg_ch4_hr, self.bg_co2_hr)            
-            # Calculate economic values
-            self.conversions[conv].economics(self.el_price, self.bg_price, self.bg_st_days, self.bg_st_capex_cost, self.bg_st_opex_fix, self.lifetime, self.discount, self.carbon)
-            # Calculate climate impact
-            self.conversions[conv].emissions(self.el_ems, self.bg_ems, self.carbon)
+            for dist in self.distributions:
+                for use in self.end_uses:
+                    # Simulate conversion system operation
+                    self.conversions[conv].operation(self.flh, self.bg_flh, self.bg_size, self.bg_ch4_hr, self.bg_co2_hr)            
+                    # Calculate conversion cost
+                    self.conversions[conv].economics(self.el_price, self.bg_price, self.bg_st_days, self.bg_st_capex_cost, self.bg_st_opex_fix, self.lifetime, self.discount, self.carbon)
+                    # Calculate conversion climate impact
+                    self.conversions[conv].emissions(self.el_ems, self.bg_ems, self.carbon)
+                    # Calculate distribution cost
+                    self.distributions[dist].economics(self.conversions[conv].gas_type, self.flh, self.bg_flh, self.conversions[conv].gas_hr, self.conversions[conv].gas_yr, self.el_price, self.lifetime, self.discount)
+                    # Calculate distribution climate impact
+                    self.distributions[dist].emissions()
+                    # Calculate end-use cost (not implemented)
+                    use_lcoe = 0
+                    # Calculate end-use climate impact
+                    use_nci = 0
+                    # Calculate total LCOE and NCI
+                    total_lcoe = self.conversions[conv].prod_lcoe + self.distributions[dist].dist_lcoe
+                    total_nci =  self.conversions[conv].prod_nci + self.distributions[dist].dist_nci
+                    # Calculate carbon abatement cost for end use
+                    self.end_uses[use].carbon_abatement(self.conversions[conv].gas_type, total_lcoe, total_nci, self.diesel_ems)
+                
+                    pathway = f"{conv}__{dist}"
+                    self.pathways[pathway] = {
+                        'CAC': self.end_uses[use].cac,
+                        'Cost change': self.end_uses[use].d_cost,
+                        'CI reduction': self.end_uses[use].d_ems,
+                        'LCOE': total_lcoe,
+                        'LCOE conv': self.conversions[conv].prod_lcoe,
+                        'LCOE dist': self.distributions[dist].dist_lcoe,
+                        'LCOE use': use_lcoe,
+                        'NCI' : total_nci,
+                        'NCI conv': self.conversions[conv].prod_nci,
+                        'NCI dist': self.distributions[dist].dist_nci,
+                        'NCI use': use_nci
+                    }
+        
 
-
-
-        # Create end-uses
         
         
                 
@@ -285,7 +340,6 @@ class Scenario():
                     
         
         
-    
     
     
     

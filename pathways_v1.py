@@ -493,10 +493,10 @@ upgr_liq_lcoe = upgr_prod_lcoe + upgr_dist_liq_lcoe # [€/MWh]
 meth_dist_liq_lcoe = kpi.lcoe(energy=meth_ch4_yr*13.9/1000, capex=meth_liq_capex, opex=meth_liq_opex_tot+meth_liq_dist_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
 meth_liq_lcoe = meth_prod_lcoe + meth_dist_liq_lcoe # [€/MWh]
 # SMR
-smr_dist_liq_lcoe = kpi.lcoe(energy=smr_h2_yr*13.9/1000, capex=smr_liq_capex, opex=smr_liq_opex_tot+smr_liq_dist_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
+smr_dist_liq_lcoe = kpi.lcoe(energy=smr_h2_yr*33.3/1000, capex=smr_liq_capex, opex=smr_liq_opex_tot+smr_liq_dist_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
 smr_liq_lcoe = smr_prod_lcoe + smr_dist_liq_lcoe # [€/MWh]
 # e-SMR
-esmr_dist_liq_lcoe = kpi.lcoe(energy=esmr_h2_yr*13.9/1000, capex=esmr_liq_capex, opex=esmr_liq_opex_tot+esmr_liq_dist_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
+esmr_dist_liq_lcoe = kpi.lcoe(energy=esmr_h2_yr*33.3/1000, capex=esmr_liq_capex, opex=esmr_liq_opex_tot+esmr_liq_dist_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
 esmr_liq_lcoe = esmr_prod_lcoe + esmr_dist_liq_lcoe # [€/MWh]
 
 
