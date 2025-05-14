@@ -18,6 +18,7 @@ Comments:
 from itertools import product
 from scenario_simulation import Scenario
 import matplotlib.pyplot as plt
+import numpy as np
 
 """ Defining technological pathways """
 # Methane conversion technologies (all not implemented)
@@ -66,34 +67,77 @@ scenarios = {f"S{i}": Scenario(f"Scenario {i}", *scen, conversion, distribution,
 for name, scen in scenarios.items():
     scen.analysis()
 
-# Plot cost vs. emissions savings
-scen_plot = ['lrg', 'h2', 'li', 'hgh', 'ons']
-pw_plot = ['smr']
+# Plot cost vs. emissions difference
+scen_plot = ['lng'] # Define specific scenario parameters to highlight
+pw_plot = ['smr', 'liq'] # Define specific pathways to highlight
 fig = plt.subplots()
 plt.axhline(0, color='gray')
 for scen in scenarios:
     for pw in scenarios[scen].pathways:
-        # Define specific scenario parameters to highlight
         if all(x in scenarios[scen].full_scenario for x in scen_plot):
-            # Define specific pathway to highlight
             if all(x in pw for x in pw_plot):
-                plt.plot(-scenarios[scen].pathways[pw]['CI reduction'], scenarios[scen].pathways[pw]['Cost change'], marker='o', color='red', markersize=7)
+                plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems, scenarios[scen].pathways[pw]['End-use'].d_cost, marker='o', color='red', markersize=7)
+                # plt.plot(-scenarios[scen].pathways[pw]['CI reduction'], scenarios[scen].pathways[pw]['Cost change'], marker='o', color='red', markersize=7)
         # Define gas
         if 'upgr' in pw or 'meth' in pw:
             color = 'forestgreen'
         elif 'smr' in pw or 'mp' in pw:
             color = 'steelblue'
         # Plot
-        plt.plot(-scenarios[scen].pathways[pw]['CI reduction'], scenarios[scen].pathways[pw]['Cost change'], marker='o', color=color, markersize=5)
+        plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems, scenarios[scen].pathways[pw]['End-use'].d_cost, marker='o', color=color, markersize=5)
+        # plt.plot(-scenarios[scen].pathways[pw]['CI reduction'], scenarios[scen].pathways[pw]['Cost change'], marker='o', color='red', markersize=7)
 plt.xlim(-1,0)
-plt.ylim(-200,500)
+plt.ylim(-200,2500)
 plt.xlabel('Emission reduction [kgCO2eq/MWh]')
 plt.ylabel('Cost difference [€/MWh]')
 plt.show()
 
+# Plot cost breakdown for selected scenario-pathway
+scen_plot = ['lrg','ch4','hi','hgh','lng','lt'] # Define scenario
+pw_plot = ['mp_pla','road_liq','hdr'] # Define pathway [conversion, distribution, end-use]
+fig, ax = plt.subplots()
+plt.axhline(0, color='gray')
+pos_colors = ['seagreen','mediumseagreen','springgreen','gray','teal','lightseagreen','mediumturquoise']
+neg_colors = ['lightgrey']
+for scen in scenarios:
+    for pw in scenarios[scen].pathways:
+        if all(x in scenarios[scen].full_scenario for x in scen_plot):
+            if all(x in pw for x in pw_plot):
+                save_data = [scen, pw]
+                label = [pw]
+                width = 0.4
+                lcoh_data = {
+                    'Biogas': np.array([scenarios[scen].pathways[pw]['Conversion'].lcoe_bg]),
+                    'Conversion technology': np.array([scenarios[scen].pathways[pw]['Conversion'].lcoe_tech]),
+                    'Conversion electricity': np.array([scenarios[scen].pathways[pw]['Conversion'].lcoe_el]),
+                    'Carbon handling': np.array([scenarios[scen].pathways[pw]['Conversion'].lcoe_cdr]),
+                    'Processing technology': np.array([scenarios[scen].pathways[pw]['Distribution'].lcoe_tech]),
+                    'Processing electricity': np.array([scenarios[scen].pathways[pw]['Distribution'].lcoe_el]),
+                    'Distribution': np.array([scenarios[scen].pathways[pw]['Distribution'].lcoe_dist])
+                    }
+                bottom_pos = np.zeros(1)
+                
+                i = 0 # counter
+                for boolean, lcoh_dat in lcoh_data.items():
+                    p = ax.bar(label, lcoh_dat, width, label=boolean, bottom=bottom_pos, color=pos_colors[i])
+                    bottom_pos += lcoh_dat
+                    i += 1
+                    
+                negative_data = {'Carbon income': np.array([scenarios[scen].pathways[pw]['Conversion'].lcoe_cdr_neg])}
+                
+                i = 0 # counter
+                bottom_neg = np.zeros(1)
+                for boolean, data in negative_data.items():
+                    p = ax.bar(label, data, width, label=boolean, bottom=bottom_neg, color=neg_colors[i])
+                    bottom_neg += data
+                    i += 1
 
-
-
+                # Plot total values as markers
+                total_values = np.array([scenarios[scen].pathways[pw]['LCOE']])
+                ax.plot(label, total_values, ls='', marker='o', color='k')
+                ax.set_ylim(-200,1000)
+                ax.set_ylabel('LCOE [€/MWh]')
+                ax.set_xlabel(scen)
 
 
 

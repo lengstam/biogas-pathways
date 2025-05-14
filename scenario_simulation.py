@@ -10,7 +10,7 @@ Description...
 """
 
 import pathways as paths
-
+import copy
 
 
 class Carbon():
@@ -87,7 +87,7 @@ class Scenario():
     diesel_ems = 2.7 # [kgCO2eq/l]
 
     # Techno-economics
-    lifetime = 20 # [years]
+    lifetime = 25 # [years]
     discount = 8 # [%]
     
     # Biogas storage
@@ -197,24 +197,6 @@ class Scenario():
             
         # Carbon infrastructure (Could be more specific for different technologies?)
         self.carbon = Carbon(self.carbon_scen)
-        # if self.carbon == "low":
-        #     # Gaseous
-        #     self.co2_value = 100 # [€/tCO2]
-        #     self.co2_chain_leakage = 0.01
-        #     self.co2_cdr_cost = 70 # [€/tCO2]
-        #     # Solid
-        #     self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
-        #     self.mpc_chain_leakage = 0.1
-        #     self.mpc_cdr_cost = 10 # [€/tMPC]            
-        # elif self.carbon == "hgh":
-        #     # Gaseous
-        #     self.co2_value = 200 # [€/tCO2]
-        #     self.co2_chain_leakage = 0.01
-        #     self.co2_cdr_cost = 50 # [€/tCO2]
-        #     # Solid
-        #     self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
-        #     self.mpc_chain_leakage = 0.1
-        #     self.mpc_cdr_cost = 10 # [€/tMPC] 
     
         # Distance (currently not using distances directly)
         if self.distance_scen == "ons":
@@ -282,44 +264,45 @@ class Scenario():
             # Etc...
                         
         
+        # Calculate pathway cost and climate impact
         self.pathways = {}
-        # Calculate pathway cost and climate impact (consider what data to save in dictionary)
-        for conv in self.conversions:
-            for dist in self.distributions:
-                for use in self.end_uses:
+        for conv_name, conv_cls in self.conversions.items():
+            for dist_name, dist_cls in self.distributions.items():
+                for use_name, use_cls in self.end_uses.items():
+                    # Create a copy of distribution class for the specific pathway
+                    pw_conv = copy.deepcopy(conv_cls)
                     # Simulate conversion system operation
-                    self.conversions[conv].operation(self.flh, self.bg_flh, self.bg_size, self.bg_ch4_hr, self.bg_co2_hr)            
+                    pw_conv.operation(self.flh, self.bg_flh, self.bg_size, self.bg_ch4_hr, self.bg_co2_hr) 
                     # Calculate conversion cost
-                    self.conversions[conv].economics(self.el_price, self.bg_price, self.bg_st_days, self.bg_st_capex_cost, self.bg_st_opex_fix, self.lifetime, self.discount, self.carbon)
+                    pw_conv.economics(self.el_price, self.bg_price, self.bg_st_days, self.bg_st_capex_cost, self.bg_st_opex_fix, self.lifetime, self.discount, self.carbon)
                     # Calculate conversion climate impact
-                    self.conversions[conv].emissions(self.el_ems, self.bg_ems, self.carbon)
+                    pw_conv.emissions(self.el_ems, self.bg_ems, self.carbon)
+                    # Create a copy of distribution class for the specific pathway
+                    pw_dist = copy.deepcopy(dist_cls)
                     # Calculate distribution cost
-                    self.distributions[dist].economics(self.conversions[conv].gas_type, self.flh, self.bg_flh, self.conversions[conv].gas_hr, self.conversions[conv].gas_yr, self.el_price, self.lifetime, self.discount)
+                    pw_dist.economics(pw_conv.gas_type, self.flh, self.bg_flh, pw_conv.gas_hr, pw_conv.gas_yr, self.el_price, self.lifetime, self.discount)
                     # Calculate distribution climate impact
-                    self.distributions[dist].emissions()
+                    pw_dist.emissions()
+                    # Create a copy of distribution class for the specific pathway
+                    pw_use = copy.deepcopy(use_cls)
                     # Calculate end-use cost (not implemented)
                     use_lcoe = 0
                     # Calculate end-use climate impact
                     use_nci = 0
                     # Calculate total LCOE and NCI
-                    total_lcoe = self.conversions[conv].prod_lcoe + self.distributions[dist].dist_lcoe
-                    total_nci =  self.conversions[conv].prod_nci + self.distributions[dist].dist_nci
+                    total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
+                    total_nci =  pw_conv.prod_nci + pw_dist.dist_nci                    
                     # Calculate carbon abatement cost for end use
-                    self.end_uses[use].carbon_abatement(self.conversions[conv].gas_type, total_lcoe, total_nci, self.diesel_ems)
-                
-                    pathway = f"{conv}__{dist}"
+                    pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, self.diesel_ems)
+                    
+                    # Storing pathway data
+                    pathway = f"{conv_name}__{dist_name}__{use_name}"
                     self.pathways[pathway] = {
-                        'CAC': self.end_uses[use].cac,
-                        'Cost change': self.end_uses[use].d_cost,
-                        'CI reduction': self.end_uses[use].d_ems,
                         'LCOE': total_lcoe,
-                        'LCOE conv': self.conversions[conv].prod_lcoe,
-                        'LCOE dist': self.distributions[dist].dist_lcoe,
-                        'LCOE use': use_lcoe,
-                        'NCI' : total_nci,
-                        'NCI conv': self.conversions[conv].prod_nci,
-                        'NCI dist': self.distributions[dist].dist_nci,
-                        'NCI use': use_nci
+                        'NCI': total_nci,
+                        'Conversion': pw_conv,
+                        'Distribution': pw_dist,
+                        'End-use': pw_use
                     }
         
 
