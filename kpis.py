@@ -67,4 +67,3 @@ def lcoe(energy, capex, opex, income, lt, dr):
     
     
     
-    

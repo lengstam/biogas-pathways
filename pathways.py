@@ -855,6 +855,8 @@ class Road():
         -------
         None.
         """
+        self.tech = tech
+        self.dist = dist
         if tech == 'liq' and dist != 'ons':
             # Methane
             self.capex_cost_ch4 = 7500 # [€/(kgCH4/h)]
@@ -882,9 +884,35 @@ class Road():
             elif dist != 'srt' and dist != 'lng' and dist != 'ons':
                 print(f"{dist} is not a valid distance for road distribution.")
                 return
-        elif tech == 'gas' and dist != 'ons':
-            temp = 0
-
+            
+        elif tech == 'cmp' and dist != 'ons':
+            # Methane
+            self.capex_cost_ch4 = 30000 # [€/kW]
+            self.capex_ref_ch4 = 1 # [kW]
+            self.sf_ch4 = 0.5
+            self.opex_fix_ch4 = 5 # [% of CAPEX]
+            self.el_dem_ch4 = 0 # [kWh/kgCH4] calculated in economics function
+            if dist == 'srt': # Short distance (50 km)
+                self.road_cost_ch4 = 50 # [€/tCCH4]
+            elif dist == 'lng': # Long distance (300 km)
+                self.road_cost_ch4 = 200 # [€/tCCH4]
+            elif dist != 'srt' and dist != 'lng' and dist != 'ons':
+                print(f"{dist} is not a valid distance for road distribution.")
+                return
+            # Hydrogen
+            self.capex_cost_h2 = 60000 # [€/(kgH2/h)]
+            self.capex_ref_h2 = 1 # [kgH2/h]
+            self.sf_h2 = 0.5
+            self.opex_fix_h2 = 5 # [% of CAPEX]
+            self.el_dem_h2 = 0 # [kWh/kgH2] calculated in economics function
+            if dist == 'srt': # Short distance (50 km)
+                self.road_cost_h2 = 360 # [€/tCH2]
+            elif dist == 'lng': # Long distance (300 km)
+                self.road_cost_h2 = 1500 # [€/tCH2]
+            elif dist != 'srt' and dist != 'lng' and dist != 'ons':
+                print(f"{dist} is not a valid distance for road distribution.")
+                return
+            
         elif dist == 'ons':
             # Methane
             self.capex_cost_ch4 = 0 # [€/(kgCH4/h)]
@@ -931,8 +959,16 @@ class Road():
         
         """
         if gas_type == 'ch4':
+            if self.tech == 'cmp' and self.dist != 'ons': # Compression
+                self.n_gas = gas_hr * (1000 / 16) / 3600 # [mol/s]
+                self.cmp_el = compression(n_gas=self.n_gas, p_out=250, p_in=1, N=4, k=1.3, Z=1, T_in=40, n_is=0.7, n_mot=0.95) # [kW]
+                self.el_dem_ch4 = self.cmp_el / gas_hr # [kWh/kgCH4]
+                self.capex = (bg_flh/flh) * self.capex_cost_ch4 * self.capex_ref_ch4 * ((self.cmp_el/self.capex_ref_ch4)**self.sf_ch4) # [€]
+            elif self.tech == 'liq' and self.dist != 'ons': # Liquefaction
+                self.capex = (bg_flh/flh) * self.capex_cost_ch4 * self.capex_ref_ch4 * ((gas_hr/self.capex_ref_ch4)**self.sf_ch4) # [€]
+            elif self.dist == 'ons':
+                self.capex = 0
             # Technology
-            self.capex = (bg_flh/flh) * self.capex_cost_ch4 * gas_hr * ((self.capex_ref_ch4/gas_hr)**self.sf_ch4) # [€]
             self.opex = self.capex * self.opex_fix_ch4 / 100 # [€/yr]
             # Electricity
             self.el_yr = self.el_dem_ch4 * gas_yr # [kWh/yr]
@@ -949,8 +985,16 @@ class Road():
             self.lcoe_dist = kpi.lcoe(energy=gas_yr*13.9/1000, capex=0, opex=self.dist_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
             
         elif gas_type == 'h2':
+            if self.tech == 'cmp' and self.dist != 'ons': # Compression
+                self.n_gas = gas_hr * (1000 / 2) / 3600 # [mol/s]
+                self.cmp_el = compression(n_gas=self.n_gas, p_out=200, p_in=1, N=4, k=1.4, Z=1.2, T_in=40, n_is=0.7, n_mot=0.95) # [kW]
+                self.el_dem_h2 = self.cmp_el / gas_hr # [kWh/kgh2]
+                self.capex = (bg_flh/flh) * self.capex_cost_h2 * self.capex_ref_h2 * ((self.cmp_el/self.capex_ref_h2)**self.sf_h2) # [€]
+            elif self.tech == 'liq' and self.dist != 'ons': # Liquefaction
+                self.capex = (bg_flh/flh) * self.capex_cost_h2 * self.capex_ref_h2 * ((gas_hr/self.capex_ref_h2)**self.sf_h2) # [€]
+            elif self.dist == 'ons':
+                self.capex = 0
             # Technology
-            self.capex = (bg_flh/flh) * self.capex_cost_h2 * gas_hr * ((self.capex_ref_h2/gas_hr)**self.sf_h2) # [€]
             self.opex = self.capex * self.opex_fix_h2 / 100 # [€/yr]
             # Electricity
             self.el_yr = self.el_dem_h2 * gas_yr # [kWh/yr]
@@ -1041,10 +1085,44 @@ class Trucks():
 
 
 
+""" Calculations """
 
-
-
-
+def compression(n_gas, p_out, p_in, N, k, Z, T_in, n_is, n_mot):
+    """
+    Describe...
+    
+    Parameters
+    ----------
+    n_gas : float
+        Gas flow rate [mol/s]
+    p_out : float
+        Output pressure [bar]
+    p_in : float
+        Input pressure [bar]
+    N : float
+        Ratio of specific heat [-]
+    k : float
+        Output pressure [bar]
+    Z : float
+        Compressibility factor [-]
+    T_in : float
+        Input temperature [-]
+    n_is : float
+        Isentropic efficiency [-]
+    n_mot : float
+        Mechanical efficiency  [-]
+        
+    Returns
+    -------
+    el : float
+        Electricity consumption [kW]
+    
+    """
+    # Compression constants and equation
+    R = 8.314 # Ideal gas constant          
+    el = N * (k/(k-1)) * (Z/n_is) * (T_in+273.15) * R * n_gas * (((p_out/p_in)**((k-1)/(N*k)))-1) / (n_mot*1000) # [kW]
+    
+    return el
 
 
 

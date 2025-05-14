@@ -35,7 +35,7 @@ conversion = ['upgr_as','meth_bio_bg_pem','smr_gf_bg','smr_el_bm','mp_pla']
     # Road: compressed gas (road_cmp), liquefied gas (road_liq)
     # Grid: existing grid (grid_ext), new grid (grid_new) [should pressure vary?]
     
-distribution = ['road_liq']
+distribution = ['road_liq', 'road_cmp']
 
 # End-uses (all not implemented)
     # Transport: heavy-duty road (hdr), maritime shipping (shp; H2 > methanol?)
@@ -69,7 +69,7 @@ for name, scen in scenarios.items():
 
 # Plot cost vs. emissions difference
 scen_plot = ['lng'] # Define specific scenario parameters to highlight
-pw_plot = ['smr', 'liq'] # Define specific pathways to highlight
+pw_plot = ['smr', 'cmp'] # Define specific pathways to highlight
 fig = plt.subplots()
 plt.axhline(0, color='gray')
 for scen in scenarios:
@@ -87,14 +87,14 @@ for scen in scenarios:
         plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems, scenarios[scen].pathways[pw]['End-use'].d_cost, marker='o', color=color, markersize=5)
         # plt.plot(-scenarios[scen].pathways[pw]['CI reduction'], scenarios[scen].pathways[pw]['Cost change'], marker='o', color='red', markersize=7)
 plt.xlim(-1,0)
-plt.ylim(-200,2500)
+plt.ylim(-150,750)
 plt.xlabel('Emission reduction [kgCO2eq/MWh]')
 plt.ylabel('Cost difference [€/MWh]')
 plt.show()
 
 # Plot cost breakdown for selected scenario-pathway
 scen_plot = ['lrg','ch4','hi','hgh','lng','lt'] # Define scenario
-pw_plot = ['mp_pla','road_liq','hdr'] # Define pathway [conversion, distribution, end-use]
+pw_plot = ['mp_pla','road_cmp','hdr'] # Define pathway [conversion, distribution, end-use]
 fig, ax = plt.subplots()
 plt.axhline(0, color='gray')
 pos_colors = ['seagreen','mediumseagreen','springgreen','gray','teal','lightseagreen','mediumturquoise']
@@ -138,6 +138,7 @@ for scen in scenarios:
                 ax.set_ylim(-200,1000)
                 ax.set_ylabel('LCOE [€/MWh]')
                 ax.set_xlabel(scen)
+                ax.legend()
 
 
 
