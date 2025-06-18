@@ -11,9 +11,7 @@ Script containing biogas pathway technology classes.
 
 import kpis as kpi
 
-
 """ CONVERSION CLASSES """
-
 
 class Upgrading():
     """
@@ -21,7 +19,7 @@ class Upgrading():
     """
     
     
-    def __init__(self, tech):
+    def __init__(self, tech, time):
         """
         Creating instance of upgrading class for a specific technology type.
 
@@ -37,26 +35,50 @@ class Upgrading():
         """
         self.gas_type = 'ch4'
         if tech == "as":
-            self.co2_cap_rate = 0.99
-            self.el_dem = 0.1 # [kWh/Nm3]
-            self.heat_dem = 0.5 # [kWh/Nm3]
-            self.capex_cost = 2500 # [€/(Nm3/h)]
-            self.capex_ref = 1500 # [Nm3/h]
-            self.sf = 0.5
-            self.opex_fix = 5 # [% of CAPEX]
+            if time == 'st': # Short-term values
+                self.co2_cap_rate = 0.99
+                self.el_dem = 0.1 # [kWh/Nm3]
+                self.heat_dem = 0.5 # [kWh/Nm3]
+                self.capex_cost = 2500 # [€/(Nm3/h)]
+                self.capex_ref = 1500 # [Nm3/h]
+                self.sf = 0.5
+                self.opex_fix = 5 # [% of CAPEX]
+            elif time == 'lt':
+                self.co2_cap_rate = 0.99
+                self.el_dem = 0.1 # [kWh/Nm3]
+                self.heat_dem = 0.5 # [kWh/Nm3]
+                self.capex_cost = 2500 # [€/(Nm3/h)]
+                self.capex_ref = 1500 # [Nm3/h]
+                self.sf = 0.5
+                self.opex_fix = 5 # [% of CAPEX]
+            else:
+                print(f"{time} is not a valid time horizon.")
+                return
         elif tech == "me":
-            self.co2_cap_rate = 0.98
-            self.el_dem = 0.3 # [kWh/Nm3]
-            self.heat_dem = 0 # [kWh/Nm3]
-            self.capex_cost = 2500 # [€/(Nm3/h)]
-            self.capex_ref = 1500 # [Nm3/h]
-            self.sf = 0.5
-            self.opex_fix = 5 # [% of CAPEX]
+            if time == 'st':
+                self.co2_cap_rate = 0.98
+                self.el_dem = 0.3 # [kWh/Nm3]
+                self.heat_dem = 0 # [kWh/Nm3]
+                self.capex_cost = 2500 # [€/(Nm3/h)]
+                self.capex_ref = 1500 # [Nm3/h]
+                self.sf = 0.5
+                self.opex_fix = 5 # [% of CAPEX]
+            elif time == 'lt':
+                self.co2_cap_rate = 0.98
+                self.el_dem = 0.3 # [kWh/Nm3]
+                self.heat_dem = 0 # [kWh/Nm3]
+                self.capex_cost = 2500 # [€/(Nm3/h)]
+                self.capex_ref = 1500 # [Nm3/h]
+                self.sf = 0.5
+                self.opex_fix = 5 # [% of CAPEX]
+            else:
+                print(f"{time} is not a valid time horizon.")
+                return
         else:
             print(f"{tech} is not a valid upgrading technology.")
             return
         
-    def operation(self, flh, bg_flh, bg_size, bg_ch4_hr, bg_co2_hr):
+    def operation(self, flh, biogas):
         """
         Calculating conversion system operaion parameters.
 
@@ -80,19 +102,19 @@ class Upgrading():
         """
         # Saving inputs
         self.flh = flh
-        self.bg_flh = bg_flh
-        self.bg_size = bg_size
-        self.bg_ch4_hr = bg_ch4_hr
-        self.bg_ch4_yr = bg_ch4_hr * flh * 16 / 1000
-        self.bg_co2_hr = bg_co2_hr
+        self.bg_flh = biogas.bg_flh
+        self.bg_size = biogas.bg_size
+        self.bg_ch4_hr = biogas.bg_ch4_hr
+        self.bg_ch4_yr = biogas.bg_ch4_hr * flh * 16 / 1000
+        self.bg_co2_hr = biogas.bg_co2_hr
         # Calculations
-        self.gas_hr = (bg_flh/flh) * bg_ch4_hr * 16 / 1000 # [kg/h]
-        self.gas_yr = bg_ch4_hr * flh * 16 / 1000 # [kg/yr]
-        self.co2_cap_hr = (bg_flh/flh) * bg_co2_hr * self.co2_cap_rate * 44 / 1000 # [kg/h]
-        self.co2_ems_bio_hr = ((bg_flh/flh) * bg_co2_hr * 44 / 1000) - self.co2_cap_hr # [kg/h]
-        self.co2_cap_yr = bg_co2_hr * flh * 44 * self.co2_cap_rate / 1000 # [kg/yr]
-        self.co2_ems_bio_yr = (bg_co2_hr * flh * 44 / 1000) - self.co2_cap_yr # [kg/yr]
-        self.el_hr = bg_size * (bg_flh/flh) * self.el_dem # [kW]
+        self.gas_hr = (self.bg_flh/flh) * self.bg_ch4_hr * 16 / 1000 # [kg/h]
+        self.gas_yr = self.bg_ch4_hr * flh * 16 / 1000 # [kg/yr]
+        self.co2_cap_hr = (self.bg_flh/flh) * self.bg_co2_hr * self.co2_cap_rate * 44 / 1000 # [kg/h]
+        self.co2_ems_bio_hr = ((self.bg_flh/flh) * self.bg_co2_hr * 44 / 1000) - self.co2_cap_hr # [kg/h]
+        self.co2_cap_yr = self.bg_co2_hr * flh * 44 * self.co2_cap_rate / 1000 # [kg/yr]
+        self.co2_ems_bio_yr = (self.bg_co2_hr * flh * 44 / 1000) - self.co2_cap_yr # [kg/yr]
+        self.el_hr = self.bg_size * (self.bg_flh/flh) * self.el_dem # [kW]
         self.el_yr = self.el_hr * flh # [kWh/yr]
         
     def economics(self, el_price, bg_price, bg_st_days, bg_st_capex_cost, bg_st_opex_fix, lifetime, discount, carbon):
@@ -173,7 +195,7 @@ class Methanation():
     """
     
      
-    def __init__(self, tech, co2, elz):
+    def __init__(self, tech, co2, elz, time):
         """
         Creating instance of methanation class for a specific technology type and CO2 source.
         
@@ -194,21 +216,39 @@ class Methanation():
         # Technology parameters
         self.gas_type = 'ch4'
         if tech == 'bio':
-            self.eff = 0.99 # [CO2 conversion]
-            self.capex_cost = 800 # [€/kWth]
-            self.capex_ref = 5000 # [kWth]
-            self.sf = 0.7
-            self.opex_fix = 3 # [% of CAPEX]
-            self.el_dem = 0.5 # [kWh/Nm3CH4]
-            self.heat_dem = 0 # [kWh/Nm3CH4]
+            if time == 'st':
+                self.eff = 0.99 # [CO2 conversion]
+                self.capex_cost = 800 # [€/kWth]
+                self.capex_ref = 5000 # [kWth]
+                self.sf = 0.7
+                self.opex_fix = 3 # [% of CAPEX]
+                self.el_dem = 0.5 # [kWh/Nm3CH4]
+                self.heat_dem = 0 # [kWh/Nm3CH4]
+            elif time == 'lt':
+                self.eff = 0.99 # [CO2 conversion]
+                self.capex_cost = 800 # [€/kWth]
+                self.capex_ref = 5000 # [kWth]
+                self.sf = 0.7
+                self.opex_fix = 3 # [% of CAPEX]
+                self.el_dem = 0.5 # [kWh/Nm3CH4]
+                self.heat_dem = 0 # [kWh/Nm3CH4]
         elif tech == 'cat':
-            self.eff = 0.99 # [CO2 conversion]
-            self.capex_cost = 600 # [€/kWth]
-            self.capex_ref = 5000 # [kWth]
-            self.sf = 0.6
-            self.opex_fix = 4 # [% of CAPEX]
-            self.el_dem = 0.2 # [kWh/Nm3CH4]
-            self.heat_dem = 0.5 # [kWh/Nm3CH4]
+            if time == 'st':
+                self.eff = 0.99 # [CO2 conversion]
+                self.capex_cost = 600 # [€/kWth]
+                self.capex_ref = 5000 # [kWth]
+                self.sf = 0.6
+                self.opex_fix = 4 # [% of CAPEX]
+                self.el_dem = 0.2 # [kWh/Nm3CH4]
+                self.heat_dem = 0.5 # [kWh/Nm3CH4]
+            elif time == 'lt':
+                self.eff = 0.99 # [CO2 conversion]
+                self.capex_cost = 600 # [€/kWth]
+                self.capex_ref = 5000 # [kWth]
+                self.sf = 0.6
+                self.opex_fix = 4 # [% of CAPEX]
+                self.el_dem = 0.2 # [kWh/Nm3CH4]
+                self.heat_dem = 0.5 # [kWh/Nm3CH4]
         else:
             print(f"{tech} is not a valid methanation technology.")
             return
@@ -224,9 +264,9 @@ class Methanation():
             return
             
         # Electrolyzer
-        self.elz = Electrolysis(elz)
+        self.elz = Electrolysis(elz, time)
         
-    def operation(self, flh, bg_flh, bg_size, bg_ch4_hr, bg_co2_hr):
+    def operation(self, flh, biogas):
         """
         Calculating conversion system operaion parameters.
 
@@ -250,20 +290,21 @@ class Methanation():
         """
         # Saving inputs
         self.flh = flh
-        self.bg_flh = bg_flh
-        self.bg_size = bg_size
-        self.bg_ch4_hr = bg_ch4_hr
-        self.bg_ch4_yr = bg_ch4_hr * flh * 16 / 1000
-        self.bg_co2_hr = bg_co2_hr
+        self.bg_flh = biogas.bg_flh
+        self.bg_size = biogas.bg_size
+        self.bg_ch4_hr = biogas.bg_ch4_hr
+        self.bg_ch4_yr = biogas.bg_ch4_hr * flh * 16 / 1000
+        self.bg_co2_hr = biogas.bg_co2_hr
         # Calculations
-        self.ch4_meth_hr = (bg_flh/flh) * bg_co2_hr * self.eff * 16 / 1000 # [kg/h]
+        self.ch4_meth_hr = (self.bg_flh/flh) * self.bg_co2_hr * self.eff * 16 / 1000 # [kg/h]
         self.ch4_meth_yr = self.ch4_meth_hr * flh # [kg/yr]
-        self.gas_hr = self.ch4_meth_hr + ((bg_flh/flh)* bg_ch4_hr * 16 / 1000) # [kg/h]
+        self.gas_hr = self.ch4_meth_hr + ((self.bg_flh/flh)* self.bg_ch4_hr * 16 / 1000) # [kg/h]
         self.gas_yr = self.gas_hr * flh # [kg/yr]
         self.reac_el_hr = self.el_dem * self.ch4_meth_hr * 1000 / 16 * 0.0224 # [kW]
         self.reac_el_yr = self.reac_el_hr * flh # [kWh/yr]
         # Electrolyzer operation
-        self.elz.operation(flh, bg_flh, bg_size, bg_ch4_hr, bg_co2_hr*self.eff)
+        biogas.meth_eff = self.eff
+        self.elz.operation(flh, biogas)
         # Sum
         self.el_hr = self.elz.el_hr + self.reac_el_hr # [kW]
         self.el_yr = self.elz.el_yr + self.reac_el_yr # [kW]
@@ -343,7 +384,7 @@ class Electrolysis():
     """
     
     
-    def __init__(self, tech):
+    def __init__(self, tech, time):
         """
         Creating instance of electrolyzer class for a specific technology type.
 
@@ -359,22 +400,36 @@ class Electrolysis():
         """
         self.gas_type = 'h2'
         if tech == 'pem':
-            self.eff = 0.65 # [LHV]
-            self.capex_cost = 1200 # [€/kWel]
-            self.capex_ref = 5000 # [kW]
-            self.sf = 0.8
-            self.opex_fix = 3 # [% of CAPEX]
+            if time == 'st':
+                self.eff = 0.65 # [LHV]
+                self.capex_cost = 1200 # [€/kWel]
+                self.capex_ref = 5000 # [kW]
+                self.sf = 0.8
+                self.opex_fix = 3 # [% of CAPEX]
+            elif time == 'lt':
+                self.eff = 0.65 # [LHV]
+                self.capex_cost = 1200 # [€/kWel]
+                self.capex_ref = 5000 # [kW]
+                self.sf = 0.8
+                self.opex_fix = 3 # [% of CAPEX]
         elif tech == 'alk':
-            self.eff = 0.60 # [LHV]
-            self.capex_cost = 800 # [€/kWel]
-            self.capex_ref = 5000 # [kW]
-            self.sf = 0.8
-            self.opex_fix = 3 # [% of CAPEX]
+            if time == 'st':
+                self.eff = 0.60 # [LHV]
+                self.capex_cost = 800 # [€/kWel]
+                self.capex_ref = 5000 # [kW]
+                self.sf = 0.8
+                self.opex_fix = 3 # [% of CAPEX]
+            elif time == 'lt':
+                self.eff = 0.60 # [LHV]
+                self.capex_cost = 800 # [€/kWel]
+                self.capex_ref = 5000 # [kW]
+                self.sf = 0.8
+                self.opex_fix = 3 # [% of CAPEX]
         else:
             print(f"{tech} is not a valid electrolyzer technology.")
             return
         
-    def operation(self, flh, bg_flh, bg_size, bg_ch4_hr, bg_co2_hr):
+    def operation(self, flh, biogas):
         """
         Calculating conversion system operaion parameters.
 
@@ -398,12 +453,16 @@ class Electrolysis():
         """
         # Saving inputs
         self.flh = flh
-        self.bg_flh = bg_flh
-        self.bg_size = bg_size
-        self.bg_ch4_hr = bg_ch4_hr
-        self.bg_co2_hr = bg_co2_hr
+        # What to do if only H2 production from electrolysis?
+        self.bg_flh = biogas.bg_flh
+        self.bg_size = biogas.bg_size
+        self.bg_ch4_hr = biogas.bg_ch4_hr
+        if biogas.meth_eff is float or int:
+            self.bg_co2_hr = biogas.bg_co2_hr * biogas.meth_eff
+        else:
+            self.bg_co2_hr = biogas.bg_co2_hr
         # Calculations
-        self.gas_hr = (bg_flh/flh) * bg_co2_hr * 4 * 2 / 1000 # [kg/h]
+        self.gas_hr = (self.bg_flh/flh) * self.bg_co2_hr * 4 * 2 / 1000 # [kg/h]
         self.gas_yr = self.gas_hr * flh # [kg/yr]
         self.el_hr = self.gas_hr * 33.3 / self.eff # [kW]
         self.el_yr = self.el_hr * flh # [kWh/yr]
@@ -479,7 +538,7 @@ class Reforming():
     """
     
     
-    def __init__(self, tech, gas):
+    def __init__(self, tech, gas, time):
         """
         Creating instance of steam methane reforming class for a specific technology type and gas concept.
         
@@ -503,43 +562,81 @@ class Reforming():
         self.gas_type = 'h2'
         if gas == 'bm': # Biomethane (i.e. upgrading included)
             if tech == 'gf': # Gas-fired SMR
-                self.h2_yield = 0.3 # [kgH2/kgCH4]
-                self.capex_cost = 60000 # [€/(kgH2/h)]
-                self.capex_ref = 1000 # [kgH2/h]
-                self.sf = 0.7
-                self.opex_fix = 5 # [% of CAPEX]
-                self.el_dem = 1 # [kWh/kgH2]
-                self.co2_cap_rate = 0.9
-                self.upgr = Upgrading('me') # Upgrading parameters (WHICH TECHNOLOGY TO USE?)
+                if time == 'st':
+                    self.h2_yield = 0.3 # [kgH2/kgCH4]
+                    self.capex_cost = 60000 # [€/(kgH2/h)]
+                    self.capex_ref = 1000 # [kgH2/h]
+                    self.sf = 0.7
+                    self.opex_fix = 5 # [% of CAPEX]
+                    self.el_dem = 1 # [kWh/kgH2]
+                    self.co2_cap_rate = 0.9
+                    self.upgr = Upgrading('me', time) # Upgrading parameters (WHICH TECHNOLOGY TO USE?)
+                elif time == 'lt':
+                    self.h2_yield = 0.3 # [kgH2/kgCH4]
+                    self.capex_cost = 60000 # [€/(kgH2/h)]
+                    self.capex_ref = 1000 # [kgH2/h]
+                    self.sf = 0.7
+                    self.opex_fix = 5 # [% of CAPEX]
+                    self.el_dem = 1 # [kWh/kgH2]
+                    self.co2_cap_rate = 0.9
+                    self.upgr = Upgrading('me', time) # Upgrading parameters (WHICH TECHNOLOGY TO USE?)
             elif tech == 'el': # e-SMR
-                self.h2_yield = 0.4 # [kgH2/kgCH4]
-                self.capex_cost = 50000 # [€/(kgH2/h)]
-                self.capex_ref = 1000 # [kgH2/h]
-                self.sf = 0.7
-                self.opex_fix = 5 # [% of CAPEX]
-                self.el_dem = 10 # [kWh/kgH2]
-                self.co2_cap_rate = 1
-                self.upgr = Upgrading('me') # Upgrading parameters (WHICH TECHNOLOGY TO USE?)
+                if time == 'st':
+                    self.h2_yield = 0.4 # [kgH2/kgCH4]
+                    self.capex_cost = 50000 # [€/(kgH2/h)]
+                    self.capex_ref = 1000 # [kgH2/h]
+                    self.sf = 0.7
+                    self.opex_fix = 5 # [% of CAPEX]
+                    self.el_dem = 10 # [kWh/kgH2]
+                    self.co2_cap_rate = 1
+                    self.upgr = Upgrading('me', time) # Upgrading parameters (WHICH TECHNOLOGY TO USE?)
+                if time == 'lt':
+                    self.h2_yield = 0.4 # [kgH2/kgCH4]
+                    self.capex_cost = 50000 # [€/(kgH2/h)]
+                    self.capex_ref = 1000 # [kgH2/h]
+                    self.sf = 0.7
+                    self.opex_fix = 5 # [% of CAPEX]
+                    self.el_dem = 10 # [kWh/kgH2]
+                    self.co2_cap_rate = 1
+                    self.upgr = Upgrading('me', time) # Upgrading parameters (WHICH TECHNOLOGY TO USE?)
             else:
                 print(f"{tech} is not a valid SMR technology.")
                 return
         elif gas == 'bg':
             if tech == 'gf': # Gas-fired SMR
-                self.h2_yield = 0.3 # [kgH2/kgCH4]
-                self.capex_cost = 70000 # [€/(kgH2/h)]
-                self.capex_ref = 1000 # [kgH2/h]
-                self.sf = 0.7
-                self.opex_fix = 5 # [% of CAPEX]
-                self.el_dem = 1.2 # [kWh/kgH2]
-                self.co2_cap_rate = 0.9
+                if time == 'st':
+                    self.h2_yield = 0.3 # [kgH2/kgCH4]
+                    self.capex_cost = 70000 # [€/(kgH2/h)]
+                    self.capex_ref = 1000 # [kgH2/h]
+                    self.sf = 0.7
+                    self.opex_fix = 5 # [% of CAPEX]
+                    self.el_dem = 1.2 # [kWh/kgH2]
+                    self.co2_cap_rate = 0.9
+                elif time == 'lt':
+                    self.h2_yield = 0.3 # [kgH2/kgCH4]
+                    self.capex_cost = 70000 # [€/(kgH2/h)]
+                    self.capex_ref = 1000 # [kgH2/h]
+                    self.sf = 0.7
+                    self.opex_fix = 5 # [% of CAPEX]
+                    self.el_dem = 1.2 # [kWh/kgH2]
+                    self.co2_cap_rate = 0.9
             elif tech == 'el': # e-SMR
-                self.h2_yield = 0.4 # [kgH2/kgCH4]
-                self.capex_cost = 60000 # [€/(kgH2/h)]
-                self.capex_ref = 1000 # [kgH2/h]
-                self.sf = 0.7
-                self.opex_fix = 5 # [% of CAPEX]
-                self.el_dem = 11 # [kWh/kgH2]
-                self.co2_cap_rate = 1
+                if time == 'st':
+                    self.h2_yield = 0.4 # [kgH2/kgCH4]
+                    self.capex_cost = 60000 # [€/(kgH2/h)]
+                    self.capex_ref = 1000 # [kgH2/h]
+                    self.sf = 0.7
+                    self.opex_fix = 5 # [% of CAPEX]
+                    self.el_dem = 11 # [kWh/kgH2]
+                    self.co2_cap_rate = 1
+                elif time == 'lt':
+                    self.h2_yield = 0.4 # [kgH2/kgCH4]
+                    self.capex_cost = 60000 # [€/(kgH2/h)]
+                    self.capex_ref = 1000 # [kgH2/h]
+                    self.sf = 0.7
+                    self.opex_fix = 5 # [% of CAPEX]
+                    self.el_dem = 11 # [kWh/kgH2]
+                    self.co2_cap_rate = 1
             else:
                 print(f"{tech} is not a valid SMR technology.")
                 return
@@ -548,7 +645,7 @@ class Reforming():
             return
                 
         
-    def operation(self, flh, bg_flh, bg_size, bg_ch4_hr, bg_co2_hr):
+    def operation(self, flh, biogas):
         """
         Calculating conversion system operaion parameters.
 
@@ -572,22 +669,22 @@ class Reforming():
         """
         # Saving inputs
         self.flh = flh
-        self.bg_flh = bg_flh
-        self.bg_size = bg_size
-        self.bg_ch4_hr = bg_ch4_hr
-        self.bg_ch4_yr = bg_ch4_hr * flh * 16 / 1000
-        self.bg_co2_hr = bg_co2_hr
+        self.bg_flh = biogas.bg_flh
+        self.bg_size = biogas.bg_size
+        self.bg_ch4_hr = biogas.bg_ch4_hr
+        self.bg_ch4_yr = biogas.bg_ch4_hr * flh * 16 / 1000
+        self.bg_co2_hr = biogas.bg_co2_hr
         # Calculations
         if self.gas == 'bm':
-            self.upgr.operation(flh, bg_flh, bg_size, bg_ch4_hr, bg_co2_hr) # Biogas upgrading
-            self.ref_co2_cap_hr = (bg_flh/flh) * self.co2_cap_rate * (bg_ch4_hr) * 44 / 1000 # [kgCO2/h]
+            self.upgr.operation(flh, biogas) # Biogas upgrading
+            self.ref_co2_cap_hr = (self.bg_flh/flh) * self.co2_cap_rate * (self.bg_ch4_hr) * 44 / 1000 # [kgCO2/h]
             self.co2_cap_hr = self.ref_co2_cap_hr + self.upgr.co2_cap_hr # [kgCO2/yr]
         elif self.gas == 'bg':
-            self.ref_co2_cap_hr = (bg_flh/flh) * self.co2_cap_rate * (bg_co2_hr + bg_ch4_hr) * 44 / 1000 # [kgCO2/h]
+            self.ref_co2_cap_hr = (self.bg_flh/flh) * self.co2_cap_rate * (self.bg_co2_hr + self.bg_ch4_hr) * 44 / 1000 # [kgCO2/h]
             self.co2_cap_hr = self.ref_co2_cap_hr # [kgCO2/h]
-        self.gas_hr = (bg_flh/flh) * bg_ch4_hr * 16 * self.h2_yield / 1000 # [kgH2/h]
+        self.gas_hr = (self.bg_flh/flh) * self.bg_ch4_hr * 16 * self.h2_yield / 1000 # [kgH2/h]
         self.gas_yr = self.gas_hr * flh # [kgH2/yr]
-        self.co2_ems_bio_hr = ((bg_flh/flh) * (bg_co2_hr+bg_ch4_hr) * 44 / 1000) - self.co2_cap_hr # [kgCO2/h]
+        self.co2_ems_bio_hr = ((self.bg_flh/flh) * (self.bg_co2_hr+self.bg_ch4_hr) * 44 / 1000) - self.co2_cap_hr # [kgCO2/h]
         self.co2_cap_yr = self.co2_cap_hr * flh # [kgCO2/yr]
         self.co2_ems_bio_yr = self.co2_ems_bio_hr * flh # [kgCO2/yr]
         self.ref_el_hr = self.gas_hr * self.el_dem # [kW]
@@ -680,7 +777,7 @@ class Pyrolysis():
     """
     
     
-    def __init__(self, tech):
+    def __init__(self, tech, time):
         """
         Creating instance of methane pyrolysis class for a specific technology type.
 
@@ -697,21 +794,30 @@ class Pyrolysis():
         self.gas_type = 'h2'
         # Pyrolysis parameters
         if tech == 'pla':
-            self.h2_yield = 0.25 # [kgH2/kgCH4]
-            self.capex_cost = 120000 # [€/(kgH2/h)]
-            self.capex_ref = 1000 # [kgH2/h]
-            self.sf = 0.8
-            self.opex_fix = 3 # [% of CAPEX]
-            self.el_dem = 18 # [kWh/kgH2]
-            self.mpc_yield = 3 # [kgC/kgH2]
+            if time == 'st':
+                self.h2_yield = 0.25 # [kgH2/kgCH4]
+                self.capex_cost = 120000 # [€/(kgH2/h)]
+                self.capex_ref = 1000 # [kgH2/h]
+                self.sf = 0.8
+                self.opex_fix = 3 # [% of CAPEX]
+                self.el_dem = 18 # [kWh/kgH2]
+                self.mpc_yield = 3 # [kgC/kgH2]
+            elif time == 'lt':
+                self.h2_yield = 0.25 # [kgH2/kgCH4]
+                self.capex_cost = 120000 # [€/(kgH2/h)]
+                self.capex_ref = 1000 # [kgH2/h]
+                self.sf = 0.8
+                self.opex_fix = 3 # [% of CAPEX]
+                self.el_dem = 18 # [kWh/kgH2]
+                self.mpc_yield = 3 # [kgC/kgH2]
         else:
             print(f"{tech} is not a valid pyrolysis technology.")
             return
         
         # Upgrading parameters (WHICH TECHNOLOGY TO USE?)
-        self.upgr = Upgrading('me')     
+        self.upgr = Upgrading('me', time)     
         
-    def operation(self, flh, bg_flh, bg_size, bg_ch4_hr, bg_co2_hr):
+    def operation(self, flh, biogas):
         """
         Calculating conversion system operaion parameters.
 
@@ -735,18 +841,18 @@ class Pyrolysis():
         """
         # Saving inputs
         self.flh = flh
-        self.bg_flh = bg_flh
-        self.bg_size = bg_size
-        self.bg_ch4_hr = bg_ch4_hr
-        self.bg_ch4_yr = bg_ch4_hr * flh * 16 / 1000
-        self.bg_co2_hr = bg_co2_hr
+        self.bg_flh = biogas.bg_flh
+        self.bg_size = biogas.bg_size
+        self.bg_ch4_hr = biogas.bg_ch4_hr
+        self.bg_ch4_yr = biogas.bg_ch4_hr * flh * 16 / 1000
+        self.bg_co2_hr = biogas.bg_co2_hr
         # Calculations
         # Biogas upgrading
-        self.upgr.operation(flh, bg_flh, bg_size, bg_ch4_hr, bg_co2_hr)
+        self.upgr.operation(flh, biogas)
         # Pyrolysis
-        self.gas_hr = (bg_flh/flh) * bg_ch4_hr * 16 * self.h2_yield / 1000 # [kgH2/h]
+        self.gas_hr = (self.bg_flh/flh) * self.bg_ch4_hr * 16 * self.h2_yield / 1000 # [kgH2/h]
         self.gas_yr = self.gas_hr * flh # [kgH2/yr]
-        self.mpc_hr = (bg_flh/flh) * self.mpc_yield * self.gas_hr # [kgCO2/hr]
+        self.mpc_hr = (self.bg_flh/flh) * self.mpc_yield * self.gas_hr # [kgCO2/hr]
         self.mpc_yr = self.mpc_hr * flh # [kgCO2/yr]
         self.mp_el_hr = self.gas_hr * self.el_dem # [kW]
         self.mp_el_yr = self.mp_el_hr * flh # [kWh/yr]
@@ -837,12 +943,13 @@ class Road():
     Description...
     """
     
-    def __init__(self, tech, dist):
+    def __init__(self, tech, dist, time):
         """
         Creating instance of road distribution class for a specific gas phase.
         
         Comments:
             - Should add gas storages as well!
+            - And de-liquefaction?
 
         Parameters
         ----------
@@ -858,60 +965,116 @@ class Road():
         self.tech = tech
         self.dist = dist
         if tech == 'liq' and dist != 'ons':
-            # Methane
-            self.capex_cost_ch4 = 7500 # [€/(kgCH4/h)]
-            self.capex_ref_ch4 = 1000 # [kgCH4/h]
-            self.sf_ch4 = 0.8
-            self.opex_fix_ch4 = 3 # [% of CAPEX]
-            self.el_dem_ch4 = 0.8 # [kWh/kgCH4]
-            if dist == 'srt': # Short distance (50 km)
-                self.road_cost_ch4 = 10 # [€/tLCH4]
-            elif dist == 'lng': # Long distance (300 km)
-                self.road_cost_ch4 = 40 # [€/tLCH4]
-            elif dist != 'srt' and dist != 'lng' and dist != 'ons':
-                print(f"{dist} is not a valid distance for road distribution.")
-                return
-            # Hydrogen
-            self.capex_cost_h2 = 80000 # [€/(kgH2/h)]
-            self.capex_ref_h2 = 1000 # [kgH2/h]
-            self.sf_h2 = 0.8
-            self.opex_fix_h2 = 3 # [% of CAPEX]
-            self.el_dem_h2 = 10 # [kWh/kgH2]
-            if dist == 'srt': # Short distance (50 km)
-                self.road_cost_h2 = 60 # [€/tLH2]
-            elif dist == 'lng': # Long distance (300 km)
-                self.road_cost_h2 = 230 # [€/tLH2]
-            elif dist != 'srt' and dist != 'lng' and dist != 'ons':
-                print(f"{dist} is not a valid distance for road distribution.")
-                return
+            if time == 'st':
+                # Methane
+                self.capex_cost_ch4 = 7500 # [€/(kgCH4/h)]
+                self.capex_ref_ch4 = 1000 # [kgCH4/h]
+                self.sf_ch4 = 0.8
+                self.opex_fix_ch4 = 3 # [% of CAPEX]
+                self.el_dem_ch4 = 0.8 # [kWh/kgCH4]
+                if dist == 'srt': # Short distance (50 km)
+                    self.road_cost_ch4 = 10 # [€/tLCH4]
+                elif dist == 'lng': # Long distance (300 km)
+                    self.road_cost_ch4 = 40 # [€/tLCH4]
+                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
+                    print(f"{dist} is not a valid distance for road distribution.")
+                    return
+                # Hydrogen
+                self.capex_cost_h2 = 80000 # [€/(kgH2/h)]
+                self.capex_ref_h2 = 1000 # [kgH2/h]
+                self.sf_h2 = 0.8
+                self.opex_fix_h2 = 3 # [% of CAPEX]
+                self.el_dem_h2 = 10 # [kWh/kgH2]
+                if dist == 'srt': # Short distance (50 km)
+                    self.road_cost_h2 = 60 # [€/tLH2]
+                elif dist == 'lng': # Long distance (300 km)
+                    self.road_cost_h2 = 230 # [€/tLH2]
+                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
+                    print(f"{dist} is not a valid distance for road distribution.")
+                    return
+            elif time == 'lt':
+                # Methane
+                self.capex_cost_ch4 = 7500 # [€/(kgCH4/h)]
+                self.capex_ref_ch4 = 1000 # [kgCH4/h]
+                self.sf_ch4 = 0.8
+                self.opex_fix_ch4 = 3 # [% of CAPEX]
+                self.el_dem_ch4 = 0.8 # [kWh/kgCH4]
+                if dist == 'srt': # Short distance (50 km)
+                    self.road_cost_ch4 = 10 # [€/tLCH4]
+                elif dist == 'lng': # Long distance (300 km)
+                    self.road_cost_ch4 = 40 # [€/tLCH4]
+                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
+                    print(f"{dist} is not a valid distance for road distribution.")
+                    return
+                # Hydrogen
+                self.capex_cost_h2 = 80000 # [€/(kgH2/h)]
+                self.capex_ref_h2 = 1000 # [kgH2/h]
+                self.sf_h2 = 0.8
+                self.opex_fix_h2 = 3 # [% of CAPEX]
+                self.el_dem_h2 = 10 # [kWh/kgH2]
+                if dist == 'srt': # Short distance (50 km)
+                    self.road_cost_h2 = 60 # [€/tLH2]
+                elif dist == 'lng': # Long distance (300 km)
+                    self.road_cost_h2 = 230 # [€/tLH2]
+                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
+                    print(f"{dist} is not a valid distance for road distribution.")
+                    return
             
         elif tech == 'cmp' and dist != 'ons':
-            # Methane
-            self.capex_cost_ch4 = 30000 # [€/kW]
-            self.capex_ref_ch4 = 1 # [kW]
-            self.sf_ch4 = 0.5
-            self.opex_fix_ch4 = 5 # [% of CAPEX]
-            self.el_dem_ch4 = 0 # [kWh/kgCH4] calculated in economics function
-            if dist == 'srt': # Short distance (50 km)
-                self.road_cost_ch4 = 50 # [€/tCCH4]
-            elif dist == 'lng': # Long distance (300 km)
-                self.road_cost_ch4 = 200 # [€/tCCH4]
-            elif dist != 'srt' and dist != 'lng' and dist != 'ons':
-                print(f"{dist} is not a valid distance for road distribution.")
-                return
-            # Hydrogen
-            self.capex_cost_h2 = 60000 # [€/(kgH2/h)]
-            self.capex_ref_h2 = 1 # [kgH2/h]
-            self.sf_h2 = 0.5
-            self.opex_fix_h2 = 5 # [% of CAPEX]
-            self.el_dem_h2 = 0 # [kWh/kgH2] calculated in economics function
-            if dist == 'srt': # Short distance (50 km)
-                self.road_cost_h2 = 360 # [€/tCH2]
-            elif dist == 'lng': # Long distance (300 km)
-                self.road_cost_h2 = 1500 # [€/tCH2]
-            elif dist != 'srt' and dist != 'lng' and dist != 'ons':
-                print(f"{dist} is not a valid distance for road distribution.")
-                return
+            if time == 'st':
+                # Methane
+                self.capex_cost_ch4 = 30000 # [€/kW]
+                self.capex_ref_ch4 = 1 # [kW]
+                self.sf_ch4 = 0.5
+                self.opex_fix_ch4 = 5 # [% of CAPEX]
+                self.el_dem_ch4 = 0 # [kWh/kgCH4] calculated in economics function
+                if dist == 'srt': # Short distance (50 km)
+                    self.road_cost_ch4 = 50 # [€/tCCH4]
+                elif dist == 'lng': # Long distance (300 km)
+                    self.road_cost_ch4 = 200 # [€/tCCH4]
+                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
+                    print(f"{dist} is not a valid distance for road distribution.")
+                    return
+                # Hydrogen
+                self.capex_cost_h2 = 60000 # [€/(kgH2/h)]
+                self.capex_ref_h2 = 1 # [kgH2/h]
+                self.sf_h2 = 0.5
+                self.opex_fix_h2 = 5 # [% of CAPEX]
+                self.el_dem_h2 = 0 # [kWh/kgH2] calculated in economics function
+                if dist == 'srt': # Short distance (50 km)
+                    self.road_cost_h2 = 360 # [€/tCH2]
+                elif dist == 'lng': # Long distance (300 km)
+                    self.road_cost_h2 = 1500 # [€/tCH2]
+                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
+                    print(f"{dist} is not a valid distance for road distribution.")
+                    return
+            elif time =='lt':
+                # Methane
+                self.capex_cost_ch4 = 30000 # [€/kW]
+                self.capex_ref_ch4 = 1 # [kW]
+                self.sf_ch4 = 0.5
+                self.opex_fix_ch4 = 5 # [% of CAPEX]
+                self.el_dem_ch4 = 0 # [kWh/kgCH4] calculated in economics function
+                if dist == 'srt': # Short distance (50 km)
+                    self.road_cost_ch4 = 50 # [€/tCCH4]
+                elif dist == 'lng': # Long distance (300 km)
+                    self.road_cost_ch4 = 200 # [€/tCCH4]
+                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
+                    print(f"{dist} is not a valid distance for road distribution.")
+                    return
+                # Hydrogen
+                self.capex_cost_h2 = 60000 # [€/(kgH2/h)]
+                self.capex_ref_h2 = 1 # [kgH2/h]
+                self.sf_h2 = 0.5
+                self.opex_fix_h2 = 5 # [% of CAPEX]
+                self.el_dem_h2 = 0 # [kWh/kgH2] calculated in economics function
+                if dist == 'srt': # Short distance (50 km)
+                    self.road_cost_h2 = 360 # [€/tCH2]
+                elif dist == 'lng': # Long distance (300 km)
+                    self.road_cost_h2 = 1500 # [€/tCH2]
+                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
+                    print(f"{dist} is not a valid distance for road distribution.")
+                    return
             
         elif dist == 'ons':
             # Methane
@@ -935,6 +1098,9 @@ class Road():
     def economics(self, gas_type, flh, bg_flh, gas_hr, gas_yr, el_price, lifetime, discount):
         """
         Calculating distribution costs.
+        
+        Comment:
+            - Should implement production output pressure, since it can vary!
 
         Parameters
         ----------
@@ -1022,15 +1188,29 @@ class Road():
         
 """ END-USE CLASSES """
         
-        
 class Trucks():
     """
     Definition...
-    """
     
-    def __init__(self):
+    Comments:
+        - Is the payload the same for all vehicles?
+        - Martin et al. (two papers) could be really good for this
+    
+    """  
+    diesel_lhv = 10 # [kWh/l]
+    h2_lhv = 33.3 # [kWh/kgH2]
+    ch4_lhv = 13.9 # [kWh/kgCH4]
+    
+    def __init__(self, time):
         """
-        Creating instance of .
+        Creating instance of heavy-duty road transport end-use class.
+        
+        Comments:
+            - NEED TO IMPLEMENT HRS (ON WHAT BASIS TO CONSIDER COST? SEE OTHER STUDIES. LCOH FOR STATION AND ADD TO EXISTING LCOH?)
+            - Should probably calculate compression energy based on incoming pressure and truck use (~300 bar)?
+            - Not implemented cost and emissions of RS electricity
+            - Is the fossil RS already included in diesel price?
+            - Is energy basis a fair comparison for RS? (Martin et al., 2023 use?)
 
         Parameters
         ----------
@@ -1040,10 +1220,58 @@ class Trucks():
         -------
         None.
         """
-        self.diesel_cons = 25 # [l/100km]
-        self.diesel_price = 1.5 # [€/l]
-        self.ch4_cons = 22 * 13.9 / 1000 # [MWh/100km]
-        self.h2_cons = 7 * 33.3 / 1000 # [MWh/100km]
+        # Basic truck and RS parameters
+        self.truck_lifetime = 10 # [years]
+        self.truck_distance = 75000 # [km/yr]
+        self.rs_lifetime = 20 # [year]
+        self.rs_fuel = 43 # [GWh/yr]
+        self.discount = 8 # [%]
+        if time == 'st':
+            # Fuel
+            self.diesel_cons = 33 # [l/100km]
+            self.diesel_price = 1.5 # [€/l]
+            self.ch4_cons = 350 # [kWh/100km]
+            self.h2_cons = 300 # [kWh/100km]
+            # Truck
+            self.ice_truck_capex = 120000 # [€]
+            self.ch4_truck_capex = 180000 # [€]
+            self.h2_truck_capex = 370000 # [€]
+            self.ice_truck_opex = 2.5 # [%]
+            self.ch4_truck_opex = 2.5 # [%]
+            self.h2_truck_opex = 1.5 # [%]
+            # HRS
+            self.frs_capex = 2000000 # [€]
+            self.mrs_capex = 4000000 # [€]
+            self.hrs_capex = 6000000 # [€]
+            self.frs_opex = 1.5 # [%]
+            self.mrs_opex = 3 # [%]
+            self.hrs_opex = 3 # [%]
+            self.frs_el = 0 # [kWh/kgH2]
+            self.mrs_el = 2 # [kWh/kgH2]
+            self.hrs_el = 5 # [kWh/kgH2]
+        elif time == 'lt':
+            # Fuel
+            self.diesel_cons = 30 # [l/100km]
+            self.diesel_price = 1.5 # [€/l]
+            self.ch4_cons = 320 # [kWh/100km]
+            self.h2_cons = 240 # [kWh/100km]
+            # Truck
+            self.ice_truck_capex = 130000 # [€]
+            self.ch4_truck_capex = 150000 # [€]
+            self.h2_truck_capex = 150000 # [€]
+            self.ice_truck_opex = 2.5 # [%]
+            self.ch4_truck_opex = 2.5 # [%]
+            self.h2_truck_opex = 1.5 # [%]
+            # HRS
+            self.frs_capex = 2000000 # [€]
+            self.mrs_capex = 2500000 # [€]
+            self.hrs_capex = 3000000 # [€]
+            self.frs_opex = 1.5 # [%]
+            self.mrs_opex = 3 # [%]
+            self.hrs_opex = 3 # [%]
+            self.frs_el = 0 # [kWh/kgH2]
+            self.mrs_el = 2 # [kWh/kgH2]
+            self.hrs_el = 4 # [kWh/kgH2]
         
     
     def economics(self):
@@ -1062,26 +1290,141 @@ class Trucks():
         
         
     def carbon_abatement(self, gas_type, alt_lcoe, alt_nci, diesel_ems):
+        """
+        Calculating carbon abatement cost.
         
+        Returns
+        -------
+        cac : float
+            Carbon abatement cost [€/tCO2eq]
+        
+        """
         # Reference (diesel)
-        self.diesel_fuel_cost = self.diesel_cons * self.diesel_price # [€/100km]
-        self.diesel_fuel_nci = self.diesel_cons * diesel_ems # [kgCO2eq/100km]
+        # RS
+        self.frs_opex_cost = self.frs_capex * self.frs_opex / 100 # [€/yr]
+        self.frs_el_cost = 0 # [€/yr] (not implemented)
+        self.diesel_rs_cost = kpi.lcoe(self.rs_fuel*1000000/self.diesel_lhv, self.frs_capex, self.frs_opex_cost+self.frs_el_cost, 0, self.rs_lifetime, self.discount) # [€/l]
+        # Fuel
+        self.diesel_cons_yr = self.diesel_cons * self.truck_distance / 100 # [l/yr]
+        self.diesel_fuel_cost_yr = self.diesel_cons_yr * (self.diesel_price+self.diesel_rs_cost) # [€/yr]
+        self.diesel_fuel_ems = self.diesel_cons_yr * diesel_ems # [kgCO2eq/yr]
+        self.diesel_nci = self.diesel_fuel_ems / self.truck_distance # [kgCO2eq/km]
+        # Truck
+        self.diesel_truck_opex_cost = self.ice_truck_capex * self.ice_truck_opex / 100 # [€/yr]
+        self.diesel_truck_cost = kpi.lcoe(self.truck_distance, self.ice_truck_capex, self.diesel_fuel_cost_yr+self.diesel_truck_opex_cost, 0, self.truck_lifetime, self.discount) # [€/km]
+        # Refuelling station
+        self.diesel_rs = 0
         # Alternatives
-        if gas_type == 'ch4':
-            self.alt_fuel_cost = self.ch4_cons * alt_lcoe # [€/100km]
-            self.alt_fuel_nci = self.ch4_cons * alt_nci # [€/100km]
-            self.d_cost = (self.alt_fuel_cost - self.diesel_fuel_cost) / self.ch4_cons # [€/MWh]
-            self.d_ems = (self.diesel_fuel_nci - self.alt_fuel_nci) / (self.ch4_cons*1000) # [tCO2eq/MWh]
-        elif gas_type == 'h2':
-            self.alt_fuel_cost = self.h2_cons * alt_lcoe # [€/100km]
-            self.alt_fuel_nci = self.h2_cons * alt_nci # [€/100km]
-            self.d_cost = (self.alt_fuel_cost - self.diesel_fuel_cost) / self.h2_cons # [€/MWh]
-            self.d_ems = (self.diesel_fuel_nci - self.alt_fuel_nci) / (self.h2_cons*1000) # [tCO2eq/MWh]
+        if gas_type == 'ch4': # Methane
+            # RS
+            self.mrs_opex_cost = self.mrs_capex * self.mrs_opex / 100 # [€/yr]
+            self.mrs_el_cost = 0 # [€/yr] (not implemented)
+            self.ch4_rs_cost = kpi.lcoe(self.rs_fuel*1000, self.mrs_capex, self.mrs_opex_cost+self.mrs_el_cost, 0, self.rs_lifetime, self.discount) # [€/MWhCH4]
+            # Fuel
+            # self.alt_fuel_cost = self.ch4_cons * alt_lcoe # [€/100km]
+            # self.alt_fuel_nci = self.ch4_cons * alt_nci # [€/100km]
+            self.ch4_cons_yr = self.ch4_cons * self.truck_distance / 100 # [l/yr]
+            self.ch4_fuel_cost_yr = self.ch4_cons_yr * (alt_lcoe+self.ch4_rs_cost) # [€/yr]
+            self.ch4_fuel_ems = self.ch4_cons_yr * alt_nci # [kgCO2eq/yr]
+            self.ch4_nci = self.ch4_fuel_ems / self.truck_distance # [kgCO2eq/km]
+            # Truck
+            self.ch4_truck_opex_cost = self.ch4_truck_capex * self.ch4_truck_opex / 100 # [€/yr]
+            self.ch4_truck_cost = kpi.lcoe(self.truck_distance, self.ch4_truck_capex, self.ch4_fuel_cost_yr+self.ch4_truck_opex_cost, 0, self.truck_lifetime, self.discount) # [€/km]
+            # Difference
+            self.d_cost = (self.ch4_truck_cost - self.diesel_truck_cost) # [€/km]
+            self.d_ems = (self.diesel_nci - self.ch4_nci) / 1000 # [tCO2eq/km]
+        elif gas_type == 'h2': # Hydrogen
+            # RS
+            self.hrs_opex_cost = self.hrs_capex * self.hrs_opex / 100 # [€/yr]
+            self.hrs_el_cost = 0 # [€/yr] (not implemented)
+            self.h2_rs_cost = kpi.lcoe(self.rs_fuel*1000, self.hrs_capex, self.hrs_opex_cost+self.hrs_el_cost, 0, self.rs_lifetime, self.discount) # [€/MWhCH4]
+            # self.alt_fuel_cost = self.h2_cons * alt_lcoe # [€/100km]
+            # self.alt_fuel_nci = self.h2_cons * alt_nci # [€/100km]
+            self.h2_cons_yr = self.h2_cons * self.truck_distance / 100 # [l/yr]
+            self.h2_fuel_cost_yr = self.h2_cons_yr * (alt_lcoe+self.h2_rs_cost ) # [€/yr]
+            self.h2_fuel_ems = self.h2_cons_yr * alt_nci # [kgCO2eq/yr]
+            self.h2_nci = self.h2_fuel_ems / self.truck_distance # [kgCO2eq/km]
+            # Truck
+            self.h2_truck_opex_cost = self.h2_truck_capex * self.h2_truck_opex / 100 # [€/yr]
+            self.h2_truck_cost = kpi.lcoe(self.truck_distance, self.h2_truck_capex, self.h2_fuel_cost_yr+self.h2_truck_opex_cost, 0, self.truck_lifetime, self.discount) # [€/km]
+            # Difference
+            self.d_cost = (self.h2_truck_cost - self.diesel_truck_cost) # [€/km]
+            self.d_ems = (self.diesel_nci - self.h2_nci) / 1000 # [tCO2eq/km]
         
         # Carbon abatement cost
         self.cac = self.d_cost / self.d_ems # [€/tCO2eq]
 
         
+class Steel():
+    """
+    Definition...
+    
+    Comments:
+        - Currently based on values from Rosner et al., 2023, but these should be adapted to SE and future conditions!
+            - E.g. by adapting electricity, carbon, and pelletizing emissions (maybe not, since it would not change the emission difference?)
+            - Should heating be included, as industrial heating is a separate category?
+        - What is the reference case? A new BF-BOF plant, or simply refurbishing of existing plants?
+    """
+    # Reference case
+    ref_cost = 600 # [€/tSteel] WHAT IS THE COST OF REPLACING NEW MILLS? NOT THE SAME AS CONSTRUCTING THEM?
+    ref_ems = 1700 # [kgCO2/tSteel] Bhasker et al., 2020
+    # Methane case
+    cost_no_ch4 = 480 # [€/tSteel]
+    ems_no_ch4 = 721 # [kgCO2/tSteel]
+    ch4_cons = 215.4 # [kgCH4/tSteel]
+    # Hydrogen case
+    cost_no_h2 = 460 # [€/tSteel]
+    ems_no_h2 = 644 # [kgCO2/tSteel]
+    h2_cons = 76.0 # [kgH2/tSteel]
+    
+    def __init__(self):
+        """
+        Creating instance of steel production end-use class.
+
+        Parameters
+        ----------
+        None.
+
+        Returns
+        -------
+        None.
+        """
+        
+    def economics(self):
+        """
+        Calculating end use costs.
+
+        Returns
+        -------
+        None.
+        """
+        temp = 0 
+        
+    def carbon_abatement(self, gas_type, alt_lcoe, alt_nci, diesel_ems):
+        """
+        Calculating carbon abatement cost.
+        
+        Returns
+        -------
+        cac : float
+            Carbon abatement cost [€/tCO2eq]
+        
+        """    
+        if gas_type == "ch4":
+            self.alt_fuel_cost = self.ch4_cons * 13.9 * alt_lcoe / 1000 # [€/tSteel]
+            self.alt_fuel_nci = self.ch4_cons* 13.9 * alt_nci / 1000 # [kgCO2eq/tSteel]
+            self.alt_tot_cost = (self.alt_fuel_cost + self.cost_no_ch4) / (self.ch4_cons*13.9/1000) # [€/MWh]
+            self.alt_tot_nci = (self.alt_fuel_nci + self.ems_no_ch4) / (self.ch4_cons*13.9*1000/1000) # [tCO2eq/MWh]
+            self.d_cost = (self.alt_tot_cost - self.ref_cost)  / (self.ch4_cons*13.9/1000) # [€/MWh]
+            self.d_ems = (self.ref_ems - self.alt_tot_nci) / (self.ch4_cons*13.9*1000/1000) # [kgCO2eq/MWh]
+        elif gas_type == "h2":
+            self.alt_fuel_cost = self.h2_cons * 33.3 * alt_lcoe / 1000 # [€/tSteel]
+            self.alt_fuel_nci = self.h2_cons* 33.3 * alt_nci / 1000 # [kgCO2eq/tSteel]
+            self.alt_tot_cost = self.alt_fuel_cost + self.cost_no_h2 # [€/tSteel]
+            self.alt_tot_nci = self.alt_fuel_nci + self.ems_no_h2# [kgCO2eq/tSteel]
+            self.d_cost = (self.alt_tot_cost - self.ref_cost)  / (self.h2_cons*33.3/1000) # [€/MWh]
+            self.d_ems = (self.ref_ems - self.alt_tot_nci) / (self.h2_cons*33.3*1000/1000) # [kgCO2eq/MWh]
+        self.cac = self.d_cost / self.d_ems # [€/tCO2eq]
 
 
 

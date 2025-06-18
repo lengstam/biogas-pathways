@@ -8,11 +8,39 @@ Created on Fri Apr 25 13:02:30 2025
 """
 Script defining technological pathways and background system scenarios for analysis.
 Version: 0.1
+
+How to use:
+    Define biogas conversion, distribution, and end-use technologies using their respective abbreviations
+    in the "conversion", "distribution", and "end_use" lists. Similarly, define background system scenarios
+    for "biogas", "gas" (infrastructure), "el" (electricity), "carbon", "distance", and "time".
+    
+    Access reults by specifying scenario (by name, see further down) and pathway (specified as follows:
+    "conversion__distribution__end_use" ) according to the following line:
+        scenarios[scen].pathways[pw]
+    
+    To see the content of all scenarios, check the variable "scenario_info"
+        
 """
 
 """
 Comments:
     - MP achieves clearly highest emission reduction, why?
+    - Should fossil-free transport fuels be assumed in the future?
+    - Is CCS cost a possible reference cost?
+    - Focus on energy carrier, not necessarily use, i.e. CH4 conversion to H2 at use site an option?
+        - In some cases (e.g. ammonia, and partly methanol), CH4 essentially means on-site H2 production
+        - Would need to combine CH4 distribution with H2 production and use?
+            - Preliminary gas scenario based on this added (but not implemented)
+            - But maye automatically inplied in some sectors, as mentioned?
+    - Is size of demand (plant/infrastructure) relevant? (used in Shafiee and Schrag, 2024)
+        - Also varaibility of demand, at least for balancing electricity generation
+    - If we also vary in time, maybe we should not use scaling factors, but rather fixed costs at small
+      and large scale production etc? Means we don't need learning rates either, but could assume for future
+      based on literature estimates
+    - CCS possible for large-scale methane use?
+    - Heat integration possible for on-site gas production (at demand)?
+    - NEW ROAD TRANSPORT GIVES LOWER EMISSION SAVINGS AND FUTURE, AND CHANGES DON'T AFFECT VALUES!!!
+    - Cost differences aren't comparable yet due to different bases!
 """
 
 from itertools import product
@@ -29,25 +57,25 @@ import numpy as np
     # Methane pyrolysis: plasma (mp_pla)
     # Electrolysis: proton-exchange membrane (elz_pem), alkaline (elz_alk)
 
-conversion = ['upgr_as','meth_bio_bg_pem','smr_gf_bg','smr_el_bm','mp_pla']
+conversion = ['upgr_as','meth_bio_bg_pem','smr_gf_bg','smr_el_bm','mp_pla','elz_pem']
 
 # Distribution technologies (all not implemented)
     # Road: compressed gas (road_cmp), liquefied gas (road_liq)
-    # Grid: existing grid (grid_ext), new grid (grid_new) [should pressure vary?]
+    # Grid: existing grid (grid_ext), new grid (grid_new), refurbished grid (grid_ref) [should pressure vary?]
     
 distribution = ['road_liq', 'road_cmp']
 
 # End-uses (all not implemented)
-    # Transport: heavy-duty road (hdr), maritime shipping (shp; H2 > methanol?)
-    # Industry: heat (heat_ind), steel (st_ind), ammonia (nh3_ind), methanol (meoh_ind)
+    # Transport: heavy-duty road (hdr), maritime shipping (shp), maritime shipping methanol-based (meoh_shp)
+    # Industry: heat (ht), steel (stl), ammonia (nh3), methanol (meoh_ind)
     # Electricity: balancing/peak demand (bal_el), combined heat and power (chp)
     
-end_use = ['hdr']
+end_use = ['hdr','stl']
 
 """ Defining background system scenarios """
 # Biogas: small-scale (sml), large-scale (lrg)
 biogas = ['sml','lrg']
-# Gas: methane-based (ch4), hydrogen-based (h2), no gas infrastructure (no) [is the last one needed?]
+# Gas: methane-based (ch4), hydrogen-based (h2), methane as hydrogen carrier (ch4-h2; not implemented)
 gas = ['ch4','h2']
 # Electricity: low intermittency (li), high intermittency (hi)
 el = ['li','hi']
@@ -62,10 +90,12 @@ time = ['lt']
 options = [biogas, gas, el, carbon, distance, time]
 all_scenarios = [list(i) for i in product(*options)]
 scenarios = {f"S{i}": Scenario(f"Scenario {i}", *scen, conversion, distribution, end_use) for i, scen in enumerate(all_scenarios, start=1)}
+scenario_info = {}
 
 # Analyze pathway performance in each scenario
 for name, scen in scenarios.items():
     scen.analysis()
+    scenario_info[name] = scen.describe()   
 
 # Plot cost vs. emissions difference
 scen_plot = ['lng'] # Define specific scenario parameters to highlight
@@ -86,14 +116,14 @@ for scen in scenarios:
         # Plot
         plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems, scenarios[scen].pathways[pw]['End-use'].d_cost, marker='o', color=color, markersize=5)
         # plt.plot(-scenarios[scen].pathways[pw]['CI reduction'], scenarios[scen].pathways[pw]['Cost change'], marker='o', color='red', markersize=7)
-plt.xlim(-1,0)
-plt.ylim(-150,750)
+plt.xlim(-2.5,0)
+plt.ylim(-400,3500)
 plt.xlabel('Emission reduction [kgCO2eq/MWh]')
 plt.ylabel('Cost difference [€/MWh]')
 plt.show()
 
 # Plot cost breakdown for selected scenario-pathway
-scen_plot = ['lrg','ch4','hi','hgh','lng','lt'] # Define scenario
+scen_plot = ['lrg','ch4','li','hgh','lng','lt'] # Define scenario
 pw_plot = ['mp_pla','road_cmp','hdr'] # Define pathway [conversion, distribution, end-use]
 fig, ax = plt.subplots()
 plt.axhline(0, color='gray')
