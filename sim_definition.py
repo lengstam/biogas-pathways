@@ -25,6 +25,9 @@ How to use:
 """
 Comments:
     - MP achieves clearly highest emission reduction, why?
+        - PROBABLY DUE TO MORE NEGATIVE EMISSIONS PER UNIT H2, DUE TO LOWER PRODUCTION
+        - GET SAME PROBLEM FOR HDR WHEN CONSUMING LESS FUEL IN FUTURE SCENARIO, AS IT LEADS TO LESS NEGATIVE EMISSIONS
+        - BASELINE IS LIKELY WRING, NEED TO RELATE TO INTIAL AMOUNT OF BIOGAS SOMEHOW?
     - Should fossil-free transport fuels be assumed in the future?
     - Is CCS cost a possible reference cost?
     - Focus on energy carrier, not necessarily use, i.e. CH4 conversion to H2 at use site an option?
@@ -39,8 +42,7 @@ Comments:
       based on literature estimates
     - CCS possible for large-scale methane use?
     - Heat integration possible for on-site gas production (at demand)?
-    - NEW ROAD TRANSPORT GIVES LOWER EMISSION SAVINGS AND FUTURE, AND CHANGES DON'T AFFECT VALUES!!!
-    - Cost differences aren't comparable yet due to different bases!
+    - Should diesel price be w/ or w/o taxes? Make sure it is the same in all pathway classes!
 """
 
 from itertools import product
@@ -98,15 +100,15 @@ for name, scen in scenarios.items():
     scenario_info[name] = scen.describe()   
 
 # Plot cost vs. emissions difference
-scen_plot = ['lng'] # Define specific scenario parameters to highlight
-pw_plot = ['smr', 'cmp'] # Define specific pathways to highlight
+scen_plot = ['hi'] # Define specific scenario parameters to highlight
+pw_plot = ['mp_pla'] # Define specific pathways to highlight
 fig = plt.subplots()
 plt.axhline(0, color='gray')
 for scen in scenarios:
     for pw in scenarios[scen].pathways:
         if all(x in scenarios[scen].full_scenario for x in scen_plot):
             if all(x in pw for x in pw_plot):
-                plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems, scenarios[scen].pathways[pw]['End-use'].d_cost, marker='o', color='red', markersize=7)
+                plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems_mwh, scenarios[scen].pathways[pw]['End-use'].d_cost_mwh, marker='o', color='red', markersize=7)
                 # plt.plot(-scenarios[scen].pathways[pw]['CI reduction'], scenarios[scen].pathways[pw]['Cost change'], marker='o', color='red', markersize=7)
         # Define gas
         if 'upgr' in pw or 'meth' in pw:
@@ -114,10 +116,10 @@ for scen in scenarios:
         elif 'smr' in pw or 'mp' in pw:
             color = 'steelblue'
         # Plot
-        plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems, scenarios[scen].pathways[pw]['End-use'].d_cost, marker='o', color=color, markersize=5)
+        plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems_mwh, scenarios[scen].pathways[pw]['End-use'].d_cost_mwh, marker='o', color=color, markersize=5)
         # plt.plot(-scenarios[scen].pathways[pw]['CI reduction'], scenarios[scen].pathways[pw]['Cost change'], marker='o', color='red', markersize=7)
-plt.xlim(-2.5,0)
-plt.ylim(-400,3500)
+plt.xlim(-1.5,0)
+plt.ylim(-200,1000)
 plt.xlabel('Emission reduction [kgCO2eq/MWh]')
 plt.ylabel('Cost difference [€/MWh]')
 plt.show()

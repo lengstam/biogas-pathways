@@ -414,11 +414,11 @@ class Scenario():
                     use_lcoe = 0
                     # Calculate end-use climate impact
                     use_nci = 0
-                    # Calculate total LCOE and NCI
+                    # Calculate distributed LCOE and NCI
                     total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
                     total_nci =  pw_conv.prod_nci + pw_dist.dist_nci                    
                     # Calculate carbon abatement cost for end use
-                    pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, self.diesel_ems)
+                    pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, self.diesel_ems, pw_conv.bg_eff)
                     
                     # Storing pathway data
                     pathway = f"{conv_name}__{dist_name}__{use_name}"

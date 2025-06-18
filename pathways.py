@@ -105,17 +105,18 @@ class Upgrading():
         self.bg_flh = biogas.bg_flh
         self.bg_size = biogas.bg_size
         self.bg_ch4_hr = biogas.bg_ch4_hr
-        self.bg_ch4_yr = biogas.bg_ch4_hr * flh * 16 / 1000
+        self.bg_ch4_yr = biogas.bg_ch4_hr * biogas.bg_flh * 16 / 1000
         self.bg_co2_hr = biogas.bg_co2_hr
         # Calculations
         self.gas_hr = (self.bg_flh/flh) * self.bg_ch4_hr * 16 / 1000 # [kg/h]
-        self.gas_yr = self.bg_ch4_hr * flh * 16 / 1000 # [kg/yr]
+        self.gas_yr = self.gas_hr * flh # [kg/yr]
         self.co2_cap_hr = (self.bg_flh/flh) * self.bg_co2_hr * self.co2_cap_rate * 44 / 1000 # [kg/h]
         self.co2_ems_bio_hr = ((self.bg_flh/flh) * self.bg_co2_hr * 44 / 1000) - self.co2_cap_hr # [kg/h]
-        self.co2_cap_yr = self.bg_co2_hr * flh * 44 * self.co2_cap_rate / 1000 # [kg/yr]
-        self.co2_ems_bio_yr = (self.bg_co2_hr * flh * 44 / 1000) - self.co2_cap_yr # [kg/yr]
+        self.co2_cap_yr = self.co2_cap_hr * flh # [kg/yr]
+        self.co2_ems_bio_yr = self.co2_ems_bio_hr * flh # [kg/yr]
         self.el_hr = self.bg_size * (self.bg_flh/flh) * self.el_dem # [kW]
         self.el_yr = self.el_hr * flh # [kWh/yr]
+        self.bg_eff = self.gas_yr / self.bg_ch4_hr
         
     def economics(self, el_price, bg_price, bg_st_days, bg_st_capex_cost, bg_st_opex_fix, lifetime, discount, carbon):
         """
@@ -293,7 +294,7 @@ class Methanation():
         self.bg_flh = biogas.bg_flh
         self.bg_size = biogas.bg_size
         self.bg_ch4_hr = biogas.bg_ch4_hr
-        self.bg_ch4_yr = biogas.bg_ch4_hr * flh * 16 / 1000
+        self.bg_ch4_yr = biogas.bg_ch4_hr * biogas.bg_flh * 16 / 1000
         self.bg_co2_hr = biogas.bg_co2_hr
         # Calculations
         self.ch4_meth_hr = (self.bg_flh/flh) * self.bg_co2_hr * self.eff * 16 / 1000 # [kg/h]
@@ -308,6 +309,7 @@ class Methanation():
         # Sum
         self.el_hr = self.elz.el_hr + self.reac_el_hr # [kW]
         self.el_yr = self.elz.el_yr + self.reac_el_yr # [kW]
+        self.bg_eff = self.gas_yr / self.bg_ch4_yr
            
     def economics(self, el_price, bg_price, bg_st_days, bg_st_capex_cost, bg_st_opex_fix, lifetime, discount, carbon):
         """
@@ -466,6 +468,7 @@ class Electrolysis():
         self.gas_yr = self.gas_hr * flh # [kg/yr]
         self.el_hr = self.gas_hr * 33.3 / self.eff # [kW]
         self.el_yr = self.el_hr * flh # [kWh/yr]
+        self.bg_eff = 1 # Not viable for electrolysis
         
     def economics(self, el_price, bg_price, h2_st_days, h2_st_capex_cost, h2_st_opex_fix, lifetime, discount, carbon):
         """
@@ -672,7 +675,7 @@ class Reforming():
         self.bg_flh = biogas.bg_flh
         self.bg_size = biogas.bg_size
         self.bg_ch4_hr = biogas.bg_ch4_hr
-        self.bg_ch4_yr = biogas.bg_ch4_hr * flh * 16 / 1000
+        self.bg_ch4_yr = biogas.bg_ch4_hr * biogas.bg_flh * 16 / 1000
         self.bg_co2_hr = biogas.bg_co2_hr
         # Calculations
         if self.gas == 'bm':
@@ -695,6 +698,7 @@ class Reforming():
         elif self.gas == 'bg':
             self.el_hr = self.ref_el_hr # [kW]
             self.el_yr = self.ref_el_yr # [kWh/yr]
+        self.bg_eff = (self.gas_hr*33.3) / (self.bg_ch4_hr*16)
             
             
     def economics(self, el_price, bg_price, bg_st_days, bg_st_capex_cost, bg_st_opex_fix, lifetime, discount, carbon):
@@ -844,7 +848,7 @@ class Pyrolysis():
         self.bg_flh = biogas.bg_flh
         self.bg_size = biogas.bg_size
         self.bg_ch4_hr = biogas.bg_ch4_hr
-        self.bg_ch4_yr = biogas.bg_ch4_hr * flh * 16 / 1000
+        self.bg_ch4_yr = biogas.bg_ch4_hr * biogas.bg_flh * 16 / 1000
         self.bg_co2_hr = biogas.bg_co2_hr
         # Calculations
         # Biogas upgrading
@@ -852,12 +856,13 @@ class Pyrolysis():
         # Pyrolysis
         self.gas_hr = (self.bg_flh/flh) * self.bg_ch4_hr * 16 * self.h2_yield / 1000 # [kgH2/h]
         self.gas_yr = self.gas_hr * flh # [kgH2/yr]
-        self.mpc_hr = (self.bg_flh/flh) * self.mpc_yield * self.gas_hr # [kgCO2/hr]
+        self.mpc_hr = self.mpc_yield * self.gas_hr # [kgCO2/hr]
         self.mpc_yr = self.mpc_hr * flh # [kgCO2/yr]
         self.mp_el_hr = self.gas_hr * self.el_dem # [kW]
         self.mp_el_yr = self.mp_el_hr * flh # [kWh/yr]
         self.el_hr = self.mp_el_hr + self.upgr.el_hr # [kW]
         self.el_yr = self.mp_el_yr + self.upgr.el_yr # [kWh/yr]
+        self.bg_eff = (self.gas_yr*33.3) / (self.bg_ch4_yr*13.9)
         
     def economics(self, el_price, bg_price, bg_st_days, bg_st_capex_cost, bg_st_opex_fix, lifetime, discount, carbon):
         """
@@ -1144,7 +1149,7 @@ class Road():
             self.dist_cost = self.road_cost_ch4 * gas_yr / 1000 # [€/yr]
             # LCOE
             self.dist_lcoe = kpi.lcoe(energy=gas_yr*13.9/1000, capex=self.capex, opex=self.opex_tot+self.dist_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
-            self.dist_lcogas = kpi.lcoe(energy=gas_yr, capex=self.capex, opex=self.opex_tot+self.dist_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
+            self.dist_lcogas = kpi.lcoe(energy=gas_yr, capex=self.capex, opex=self.opex_tot+self.dist_cost, income=0, lt=lifetime, dr=discount/100) # [€/kg]
             # LCOE breakdown
             self.lcoe_tech = kpi.lcoe(energy=gas_yr*13.9/1000, capex=self.capex, opex=self.opex, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
             self.lcoe_el = kpi.lcoe(energy=gas_yr*13.9/1000, capex=0, opex=self.el_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
@@ -1170,7 +1175,7 @@ class Road():
             self.dist_cost = self.road_cost_h2 * gas_yr / 1000 # [€/yr]
             # LCOE
             self.dist_lcoe = kpi.lcoe(energy=gas_yr*33.3/1000, capex=self.capex, opex=self.opex_tot+self.dist_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
-            self.dist_lcogas = kpi.lcoe(energy=gas_yr, capex=self.capex, opex=self.opex_tot+self.dist_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
+            self.dist_lcogas = kpi.lcoe(energy=gas_yr, capex=self.capex, opex=self.opex_tot+self.dist_cost, income=0, lt=lifetime, dr=discount/100) # [€/kg]
             # LCOE breakdown
             self.lcoe_tech = kpi.lcoe(energy=gas_yr*33.3/1000, capex=self.capex, opex=self.opex, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
             self.lcoe_el = kpi.lcoe(energy=gas_yr*33.3/1000, capex=0, opex=self.el_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
@@ -1206,7 +1211,6 @@ class Trucks():
         Creating instance of heavy-duty road transport end-use class.
         
         Comments:
-            - NEED TO IMPLEMENT HRS (ON WHAT BASIS TO CONSIDER COST? SEE OTHER STUDIES. LCOH FOR STATION AND ADD TO EXISTING LCOH?)
             - Should probably calculate compression energy based on incoming pressure and truck use (~300 bar)?
             - Not implemented cost and emissions of RS electricity
             - Is the fossil RS already included in diesel price?
@@ -1229,7 +1233,7 @@ class Trucks():
         if time == 'st':
             # Fuel
             self.diesel_cons = 33 # [l/100km]
-            self.diesel_price = 1.5 # [€/l]
+            self.diesel_price = 1 # [€/l]
             self.ch4_cons = 350 # [kWh/100km]
             self.h2_cons = 300 # [kWh/100km]
             # Truck
@@ -1246,13 +1250,16 @@ class Trucks():
             self.frs_opex = 1.5 # [%]
             self.mrs_opex = 3 # [%]
             self.hrs_opex = 3 # [%]
+            self.frs_uf = 1 
+            self.mrs_uf = 0.8
+            self.hrs_uf = 0.6
             self.frs_el = 0 # [kWh/kgH2]
             self.mrs_el = 2 # [kWh/kgH2]
             self.hrs_el = 5 # [kWh/kgH2]
         elif time == 'lt':
             # Fuel
             self.diesel_cons = 30 # [l/100km]
-            self.diesel_price = 1.5 # [€/l]
+            self.diesel_price = 1 # [€/l]
             self.ch4_cons = 320 # [kWh/100km]
             self.h2_cons = 240 # [kWh/100km]
             # Truck
@@ -1269,6 +1276,9 @@ class Trucks():
             self.frs_opex = 1.5 # [%]
             self.mrs_opex = 3 # [%]
             self.hrs_opex = 3 # [%]
+            self.frs_uf = 1 
+            self.mrs_uf = 1
+            self.hrs_uf = 1
             self.frs_el = 0 # [kWh/kgH2]
             self.mrs_el = 2 # [kWh/kgH2]
             self.hrs_el = 4 # [kWh/kgH2]
@@ -1289,7 +1299,7 @@ class Trucks():
         #   - Include recompression? At least electricity is comparable!
         
         
-    def carbon_abatement(self, gas_type, alt_lcoe, alt_nci, diesel_ems):
+    def carbon_abatement(self, gas_type, alt_lcoe, alt_nci, diesel_ems, bg_eff):
         """
         Calculating carbon abatement cost.
         
@@ -1303,53 +1313,61 @@ class Trucks():
         # RS
         self.frs_opex_cost = self.frs_capex * self.frs_opex / 100 # [€/yr]
         self.frs_el_cost = 0 # [€/yr] (not implemented)
-        self.diesel_rs_cost = kpi.lcoe(self.rs_fuel*1000000/self.diesel_lhv, self.frs_capex, self.frs_opex_cost+self.frs_el_cost, 0, self.rs_lifetime, self.discount) # [€/l]
+        self.diesel_rs_cost = kpi.lcoe(self.rs_fuel*1000000/self.diesel_lhv*self.frs_uf, self.frs_capex, self.frs_opex_cost+self.frs_el_cost, 0, self.rs_lifetime, self.discount/100) # [€/l]
         # Fuel
         self.diesel_cons_yr = self.diesel_cons * self.truck_distance / 100 # [l/yr]
         self.diesel_fuel_cost_yr = self.diesel_cons_yr * (self.diesel_price+self.diesel_rs_cost) # [€/yr]
         self.diesel_fuel_ems = self.diesel_cons_yr * diesel_ems # [kgCO2eq/yr]
         self.diesel_nci = self.diesel_fuel_ems / self.truck_distance # [kgCO2eq/km]
-        # Truck
+        # Total cost of ownership
         self.diesel_truck_opex_cost = self.ice_truck_capex * self.ice_truck_opex / 100 # [€/yr]
-        self.diesel_truck_cost = kpi.lcoe(self.truck_distance, self.ice_truck_capex, self.diesel_fuel_cost_yr+self.diesel_truck_opex_cost, 0, self.truck_lifetime, self.discount) # [€/km]
-        # Refuelling station
-        self.diesel_rs = 0
+        self.diesel_truck_cost = kpi.lcoe(self.truck_distance, self.ice_truck_capex, self.diesel_fuel_cost_yr+self.diesel_truck_opex_cost, 0, self.truck_lifetime, self.discount/1000) # [€/km]
         # Alternatives
         if gas_type == 'ch4': # Methane
             # RS
             self.mrs_opex_cost = self.mrs_capex * self.mrs_opex / 100 # [€/yr]
             self.mrs_el_cost = 0 # [€/yr] (not implemented)
-            self.ch4_rs_cost = kpi.lcoe(self.rs_fuel*1000, self.mrs_capex, self.mrs_opex_cost+self.mrs_el_cost, 0, self.rs_lifetime, self.discount) # [€/MWhCH4]
+            self.ch4_rs_cost = kpi.lcoe(self.rs_fuel*1000*self.mrs_uf, self.mrs_capex, self.mrs_opex_cost+self.mrs_el_cost, 0, self.rs_lifetime, self.discount/100) # [€/MWhCH4]
             # Fuel
             # self.alt_fuel_cost = self.ch4_cons * alt_lcoe # [€/100km]
             # self.alt_fuel_nci = self.ch4_cons * alt_nci # [€/100km]
-            self.ch4_cons_yr = self.ch4_cons * self.truck_distance / 100 # [l/yr]
+            self.ch4_cons_yr = self.ch4_cons * self.truck_distance / 100 / 1000 # [MWh/yr]
             self.ch4_fuel_cost_yr = self.ch4_cons_yr * (alt_lcoe+self.ch4_rs_cost) # [€/yr]
             self.ch4_fuel_ems = self.ch4_cons_yr * alt_nci # [kgCO2eq/yr]
             self.ch4_nci = self.ch4_fuel_ems / self.truck_distance # [kgCO2eq/km]
-            # Truck
+            # Total cost of ownership
             self.ch4_truck_opex_cost = self.ch4_truck_capex * self.ch4_truck_opex / 100 # [€/yr]
-            self.ch4_truck_cost = kpi.lcoe(self.truck_distance, self.ch4_truck_capex, self.ch4_fuel_cost_yr+self.ch4_truck_opex_cost, 0, self.truck_lifetime, self.discount) # [€/km]
+            self.ch4_truck_cost = kpi.lcoe(self.truck_distance, self.ch4_truck_capex, self.ch4_fuel_cost_yr+self.ch4_truck_opex_cost, 0, self.truck_lifetime, self.discount/100) # [€/km]
             # Difference
             self.d_cost = (self.ch4_truck_cost - self.diesel_truck_cost) # [€/km]
             self.d_ems = (self.diesel_nci - self.ch4_nci) / 1000 # [tCO2eq/km]
+            self.d_cost_mwh = self.d_cost / (self.ch4_cons/100/1000) # [€/MWh]
+            self.d_ems_mwh = self.d_ems / (self.ch4_cons/100/1000) # [tCO2eq/MWh]
+            self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
+            self.d_ems_bg = self.d_ems_mwh * bg_eff # [tCO2eq/MWh biogas]
         elif gas_type == 'h2': # Hydrogen
             # RS
             self.hrs_opex_cost = self.hrs_capex * self.hrs_opex / 100 # [€/yr]
             self.hrs_el_cost = 0 # [€/yr] (not implemented)
-            self.h2_rs_cost = kpi.lcoe(self.rs_fuel*1000, self.hrs_capex, self.hrs_opex_cost+self.hrs_el_cost, 0, self.rs_lifetime, self.discount) # [€/MWhCH4]
+            self.h2_rs_cost = kpi.lcoe(self.rs_fuel*1000*self.hrs_uf, self.hrs_capex, self.hrs_opex_cost+self.hrs_el_cost, 0, self.rs_lifetime, self.discount/100) # [€/MWhCH4]
+            self.ucrf = (self.discount/100*((1+(self.discount/100))**self.rs_lifetime)) / (((1+(self.discount/100))**20)-1)
+            self.h2_rs_cost2 = ((self.hrs_capex*self.ucrf) + self.hrs_opex_cost + self.hrs_el_cost) / (self.rs_fuel*1000*self.hrs_uf)
             # self.alt_fuel_cost = self.h2_cons * alt_lcoe # [€/100km]
             # self.alt_fuel_nci = self.h2_cons * alt_nci # [€/100km]
-            self.h2_cons_yr = self.h2_cons * self.truck_distance / 100 # [l/yr]
+            self.h2_cons_yr = self.h2_cons * self.truck_distance / 100 / 1000 # [MWh/yr]
             self.h2_fuel_cost_yr = self.h2_cons_yr * (alt_lcoe+self.h2_rs_cost ) # [€/yr]
             self.h2_fuel_ems = self.h2_cons_yr * alt_nci # [kgCO2eq/yr]
             self.h2_nci = self.h2_fuel_ems / self.truck_distance # [kgCO2eq/km]
-            # Truck
+            # Total cost of ownership
             self.h2_truck_opex_cost = self.h2_truck_capex * self.h2_truck_opex / 100 # [€/yr]
-            self.h2_truck_cost = kpi.lcoe(self.truck_distance, self.h2_truck_capex, self.h2_fuel_cost_yr+self.h2_truck_opex_cost, 0, self.truck_lifetime, self.discount) # [€/km]
+            self.h2_truck_cost = kpi.lcoe(self.truck_distance, self.h2_truck_capex, self.h2_fuel_cost_yr+self.h2_truck_opex_cost, 0, self.truck_lifetime, self.discount/100) # [€/km]
             # Difference
             self.d_cost = (self.h2_truck_cost - self.diesel_truck_cost) # [€/km]
             self.d_ems = (self.diesel_nci - self.h2_nci) / 1000 # [tCO2eq/km]
+            self.d_cost_mwh = self.d_cost / (self.h2_cons/100/1000) # [€/MWh]
+            self.d_ems_mwh = self.d_ems / (self.h2_cons/100/1000) # [tCO2eq/MWh]
+            self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
+            self.d_ems_bg = self.d_ems_mwh * bg_eff # [tCO2eq/MWh biogas]
         
         # Carbon abatement cost
         self.cac = self.d_cost / self.d_ems # [€/tCO2eq]
@@ -1400,7 +1418,7 @@ class Steel():
         """
         temp = 0 
         
-    def carbon_abatement(self, gas_type, alt_lcoe, alt_nci, diesel_ems):
+    def carbon_abatement(self, gas_type, alt_lcoe, alt_nci, diesel_ems, bg_eff):
         """
         Calculating carbon abatement cost.
         
@@ -1417,6 +1435,8 @@ class Steel():
             self.alt_tot_nci = (self.alt_fuel_nci + self.ems_no_ch4) / (self.ch4_cons*13.9*1000/1000) # [tCO2eq/MWh]
             self.d_cost = (self.alt_tot_cost - self.ref_cost)  / (self.ch4_cons*13.9/1000) # [€/MWh]
             self.d_ems = (self.ref_ems - self.alt_tot_nci) / (self.ch4_cons*13.9*1000/1000) # [kgCO2eq/MWh]
+            self.d_cost_mwh = self.d_cost # [€/MWh]
+            self.d_ems_mwh = self.d_ems # [kgCO2eq/MWh]
         elif gas_type == "h2":
             self.alt_fuel_cost = self.h2_cons * 33.3 * alt_lcoe / 1000 # [€/tSteel]
             self.alt_fuel_nci = self.h2_cons* 33.3 * alt_nci / 1000 # [kgCO2eq/tSteel]
@@ -1424,6 +1444,8 @@ class Steel():
             self.alt_tot_nci = self.alt_fuel_nci + self.ems_no_h2# [kgCO2eq/tSteel]
             self.d_cost = (self.alt_tot_cost - self.ref_cost)  / (self.h2_cons*33.3/1000) # [€/MWh]
             self.d_ems = (self.ref_ems - self.alt_tot_nci) / (self.h2_cons*33.3*1000/1000) # [kgCO2eq/MWh]
+            self.d_cost_mwh = self.d_cost # [€/MWh]
+            self.d_ems_mwh = self.d_ems # [kgCO2eq/MWh]
         self.cac = self.d_cost / self.d_ems # [€/tCO2eq]
 
 
