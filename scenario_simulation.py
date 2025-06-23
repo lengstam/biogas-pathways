@@ -124,24 +124,24 @@ class Electricity():
         # Electricity system (CONSIDER WHEN/IF BIOGAS STORAGE MAKES SENSE)
         if scenario == "li":
             if time == 'st':
-                self.el_price = 60 # [€/MWh]
-                self.el_ems = 30 # [kgCO2eq/MWh]
+                self.price = 60 # [€/MWh]
+                self.ems = 30 # [kgCO2eq/MWh]
                 self.flh = bg_flh # [hrs/yr]
                 self.bg_st_days = 0 # [days]
             elif time == 'lt':
-                self.el_price = 70 # [€/MWh]
-                self.el_ems = 30 # [kgCO2eq/MWh]
+                self.price = 70 # [€/MWh]
+                self.ems = 30 # [kgCO2eq/MWh]
                 self.flh = bg_flh # [hrs/yr]
                 self.bg_st_days = 0 # [days]
         elif scenario == "hi":
             if time == 'st':
-                self.el_price = 30 # [€/MWh]
-                self.el_ems = 30 # [kgCO2eq/MWh]
+                self.price = 30 # [€/MWh]
+                self.ems = 30 # [kgCO2eq/MWh]
                 self.flh = bg_flh / 2 # [hrs/yr]
                 self.bg_st_days = 5 # [days]
             elif time == 'lt':
-                self.el_price = 20 # [€/MWh]
-                self.el_ems = 30 # [kgCO2eq/MWh]
+                self.price = 20 # [€/MWh]
+                self.ems = 30 # [kgCO2eq/MWh]
                 self.flh = bg_flh / 2 # [hrs/yr]
                 self.bg_st_days = 5 # [days]
             
@@ -191,6 +191,7 @@ class Distribution():
         None.
 
         """
+        self.scenario = scenario
         if scenario == "ons":
             self.distance = 0 # [km]
         elif scenario == "srt":
@@ -363,14 +364,14 @@ class Scenario():
         # Create distribution technologies
         self.distributions = {}
         for dist in self.distribution: # THIS COULD BE BASED ON GAS SCENARIO INSTEAD
-            # Liquefied road distribution
+            # Road distribution
             if 'road' in dist:
                 road_tech = dist.split('_')[1]
-                self.distributions[dist] = paths.Road(road_tech, self.distance_scen, self.time_scen)
-            # Compressed gas distribution
-            
+                self.distributions[dist] = paths.Road(road_tech, self.gas_distribution, self.time_scen)            
             # Gas grid distribution
-            
+            if 'grid' in dist:
+                grid_tech = dist.split('_')[1]
+                self.distributions[dist] = paths.Grid(grid_tech, self.gas_distribution, self.time_scen) 
             # On-site use
             
             
@@ -379,14 +380,16 @@ class Scenario():
         for use in self.end_use:
             # Heavy-duty road transport (assuming gaseous H2)
             if 'hdr' in use:
-                self.end_uses[use] = paths.Trucks(self.time_scen)
+                self.end_uses[use] = paths.Trucks(self.time_scen, self.diesel_ems)
             # Maritime transport
             
             # Steel
             if 'stl' in use:
                 self.end_uses[use] = paths.Steel()
                 
-            # Ammonia (cost constant in future due to developed technology?)
+            # Ammonia (cost constant in future due to developed technology?) (Should it be a product, i.e. fuel or fertilizer?)
+            if 'nh3' in use:
+                self.end_uses[use] = paths.Ammonia(self.time_scen, self.electricity.price, self.electricity.ems)
                         
         
         # Calculate pathway cost and climate impact
@@ -394,18 +397,21 @@ class Scenario():
         for conv_name, conv_cls in self.conversions.items():
             for dist_name, dist_cls in self.distributions.items():
                 for use_name, use_cls in self.end_uses.items():
+                    # Skip infeasible pathway combinations
+                    if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated
+                        continue
                     # Create a copy of distribution class for the specific pathway
                     pw_conv = copy.deepcopy(conv_cls)
                     # Simulate conversion system operation
                     pw_conv.operation(self.electricity.flh, self.biogas) 
                     # Calculate conversion cost
-                    pw_conv.economics(self.electricity.el_price, self.biogas.bg_price, self.electricity.bg_st_days, self.bg_st_capex_cost, self.bg_st_opex_fix, self.lifetime, self.discount, self.carbon)
+                    pw_conv.economics(self.electricity.price, self.biogas.bg_price, self.electricity.bg_st_days, self.bg_st_capex_cost, self.bg_st_opex_fix, self.lifetime, self.discount, self.carbon)
                     # Calculate conversion climate impact
-                    pw_conv.emissions(self.electricity.el_ems, self.bg_ems, self.carbon)
+                    pw_conv.emissions(self.electricity.ems, self.bg_ems, self.carbon)
                     # Create a copy of distribution class for the specific pathway
                     pw_dist = copy.deepcopy(dist_cls)
                     # Calculate distribution cost
-                    pw_dist.economics(pw_conv.gas_type, self.electricity.flh, self.biogas.bg_flh, pw_conv.gas_hr, pw_conv.gas_yr, self.electricity.el_price, self.lifetime, self.discount)
+                    pw_dist.economics(pw_conv.gas_type, self.electricity.flh, self.biogas.bg_flh, pw_conv.gas_hr, pw_conv.gas_yr, self.electricity.price, self.lifetime, self.discount)
                     # Calculate distribution climate impact
                     pw_dist.emissions()
                     # Create a copy of distribution class for the specific pathway
@@ -418,7 +424,7 @@ class Scenario():
                     total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
                     total_nci =  pw_conv.prod_nci + pw_dist.dist_nci                    
                     # Calculate carbon abatement cost for end use
-                    pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, self.diesel_ems, pw_conv.bg_eff)
+                    pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff)
                     
                     # Storing pathway data
                     pathway = f"{conv_name}__{dist_name}__{use_name}"

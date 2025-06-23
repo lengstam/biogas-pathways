@@ -968,8 +968,8 @@ class Road():
         None.
         """
         self.tech = tech
-        self.dist = dist
-        if tech == 'liq' and dist != 'ons':
+        self.dist = dist.scenario
+        if tech == 'liq' and self.dist != 'ons':
             if time == 'st':
                 # Methane
                 self.capex_cost_ch4 = 7500 # [€/(kgCH4/h)]
@@ -977,11 +977,11 @@ class Road():
                 self.sf_ch4 = 0.8
                 self.opex_fix_ch4 = 3 # [% of CAPEX]
                 self.el_dem_ch4 = 0.8 # [kWh/kgCH4]
-                if dist == 'srt': # Short distance (50 km)
+                if self.dist == 'srt': # Short distance (50 km)
                     self.road_cost_ch4 = 10 # [€/tLCH4]
-                elif dist == 'lng': # Long distance (300 km)
+                elif self.dist == 'lng': # Long distance (300 km)
                     self.road_cost_ch4 = 40 # [€/tLCH4]
-                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
+                elif self.dist != 'srt' and self.dist != 'lng' and self.dist != 'ons':
                     print(f"{dist} is not a valid distance for road distribution.")
                     return
                 # Hydrogen
@@ -990,12 +990,12 @@ class Road():
                 self.sf_h2 = 0.8
                 self.opex_fix_h2 = 3 # [% of CAPEX]
                 self.el_dem_h2 = 10 # [kWh/kgH2]
-                if dist == 'srt': # Short distance (50 km)
+                if self.dist == 'srt': # Short distance (50 km)
                     self.road_cost_h2 = 60 # [€/tLH2]
-                elif dist == 'lng': # Long distance (300 km)
+                elif self.dist == 'lng': # Long distance (300 km)
                     self.road_cost_h2 = 230 # [€/tLH2]
-                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
-                    print(f"{dist} is not a valid distance for road distribution.")
+                elif self.dist != 'srt' and self.dist != 'lng' and self.dist != 'ons':
+                    print(f"{self.dist} is not a valid distance for road distribution.")
                     return
             elif time == 'lt':
                 # Methane
@@ -1004,12 +1004,12 @@ class Road():
                 self.sf_ch4 = 0.8
                 self.opex_fix_ch4 = 3 # [% of CAPEX]
                 self.el_dem_ch4 = 0.8 # [kWh/kgCH4]
-                if dist == 'srt': # Short distance (50 km)
+                if self.dist == 'srt': # Short distance (50 km)
                     self.road_cost_ch4 = 10 # [€/tLCH4]
-                elif dist == 'lng': # Long distance (300 km)
+                elif self.dist == 'lng': # Long distance (300 km)
                     self.road_cost_ch4 = 40 # [€/tLCH4]
-                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
-                    print(f"{dist} is not a valid distance for road distribution.")
+                elif self.dist != 'srt' and self.dist != 'lng' and self.dist != 'ons':
+                    print(f"{self.dist} is not a valid distance for road distribution.")
                     return
                 # Hydrogen
                 self.capex_cost_h2 = 80000 # [€/(kgH2/h)]
@@ -1017,15 +1017,15 @@ class Road():
                 self.sf_h2 = 0.8
                 self.opex_fix_h2 = 3 # [% of CAPEX]
                 self.el_dem_h2 = 10 # [kWh/kgH2]
-                if dist == 'srt': # Short distance (50 km)
+                if self.dist == 'srt': # Short distance (50 km)
                     self.road_cost_h2 = 60 # [€/tLH2]
-                elif dist == 'lng': # Long distance (300 km)
+                elif self.dist == 'lng': # Long distance (300 km)
                     self.road_cost_h2 = 230 # [€/tLH2]
-                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
-                    print(f"{dist} is not a valid distance for road distribution.")
+                elif self.dist != 'srt' and self.dist != 'lng' and self.dist != 'ons':
+                    print(f"{self.dist} is not a valid distance for road distribution.")
                     return
             
-        elif tech == 'cmp' and dist != 'ons':
+        elif tech == 'cmp' and self.dist != 'ons':
             if time == 'st':
                 # Methane
                 self.capex_cost_ch4 = 30000 # [€/kW]
@@ -1033,12 +1033,12 @@ class Road():
                 self.sf_ch4 = 0.5
                 self.opex_fix_ch4 = 5 # [% of CAPEX]
                 self.el_dem_ch4 = 0 # [kWh/kgCH4] calculated in economics function
-                if dist == 'srt': # Short distance (50 km)
+                if self.dist == 'srt': # Short distance (50 km)
                     self.road_cost_ch4 = 50 # [€/tCCH4]
-                elif dist == 'lng': # Long distance (300 km)
+                elif self.dist == 'lng': # Long distance (300 km)
                     self.road_cost_ch4 = 200 # [€/tCCH4]
-                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
-                    print(f"{dist} is not a valid distance for road distribution.")
+                elif self.dist != 'srt' and self.dist != 'lng' and self.dist != 'ons':
+                    print(f"{self.dist} is not a valid distance for road distribution.")
                     return
                 # Hydrogen
                 self.capex_cost_h2 = 60000 # [€/(kgH2/h)]
@@ -1046,12 +1046,12 @@ class Road():
                 self.sf_h2 = 0.5
                 self.opex_fix_h2 = 5 # [% of CAPEX]
                 self.el_dem_h2 = 0 # [kWh/kgH2] calculated in economics function
-                if dist == 'srt': # Short distance (50 km)
+                if self.dist == 'srt': # Short distance (50 km)
                     self.road_cost_h2 = 360 # [€/tCH2]
-                elif dist == 'lng': # Long distance (300 km)
+                elif self.dist == 'lng': # Long distance (300 km)
                     self.road_cost_h2 = 1500 # [€/tCH2]
-                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
-                    print(f"{dist} is not a valid distance for road distribution.")
+                elif self.dist != 'srt' and self.dist != 'lng' and self.dist != 'ons':
+                    print(f"{self.dist} is not a valid distance for road distribution.")
                     return
             elif time =='lt':
                 # Methane
@@ -1060,12 +1060,12 @@ class Road():
                 self.sf_ch4 = 0.5
                 self.opex_fix_ch4 = 5 # [% of CAPEX]
                 self.el_dem_ch4 = 0 # [kWh/kgCH4] calculated in economics function
-                if dist == 'srt': # Short distance (50 km)
+                if self.dist == 'srt': # Short distance (50 km)
                     self.road_cost_ch4 = 50 # [€/tCCH4]
-                elif dist == 'lng': # Long distance (300 km)
+                elif self.dist == 'lng': # Long distance (300 km)
                     self.road_cost_ch4 = 200 # [€/tCCH4]
-                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
-                    print(f"{dist} is not a valid distance for road distribution.")
+                elif self.dist != 'srt' and self.dist != 'lng' and self.dist != 'ons':
+                    print(f"{self.dist} is not a valid distance for road distribution.")
                     return
                 # Hydrogen
                 self.capex_cost_h2 = 60000 # [€/(kgH2/h)]
@@ -1073,15 +1073,15 @@ class Road():
                 self.sf_h2 = 0.5
                 self.opex_fix_h2 = 5 # [% of CAPEX]
                 self.el_dem_h2 = 0 # [kWh/kgH2] calculated in economics function
-                if dist == 'srt': # Short distance (50 km)
+                if self.dist == 'srt': # Short distance (50 km)
                     self.road_cost_h2 = 360 # [€/tCH2]
-                elif dist == 'lng': # Long distance (300 km)
+                elif self.dist == 'lng': # Long distance (300 km)
                     self.road_cost_h2 = 1500 # [€/tCH2]
-                elif dist != 'srt' and dist != 'lng' and dist != 'ons':
-                    print(f"{dist} is not a valid distance for road distribution.")
+                elif self.dist != 'srt' and self.dist != 'lng' and self.dist != 'ons':
+                    print(f"{self.dist} is not a valid distance for road distribution.")
                     return
             
-        elif dist == 'ons':
+        elif self.dist == 'ons':
             # Methane
             self.capex_cost_ch4 = 0 # [€/(kgCH4/h)]
             self.capex_ref_ch4 = 1000 # [kgCH4/h]
@@ -1191,6 +1191,270 @@ class Road():
         self.dist_nci = 0 # [kgCO2eq/MWh]
         
         
+class Grid():
+    """
+    Definition...
+    How to define grid scenarios?
+    New/refurbished: compression, injection, pipeline (cost depending on biogas scale and distance?)
+    Existing: compression, injection, and short (1 km) pipeline to existing grid?
+    
+    Comments:
+        - Not yet implemented anything for pipelines or injeciton based on scale!
+        - Need to add grid connection pipeline now in existing case to all cases for fair comparison?
+    
+    """
+    ch4_p = 80 # [bar]
+    h2_p = 80 # [bar]
+    pipe_lifetime = 50 # [years]
+    cmp_lifetime = 25 # [years]
+    inj_lifetime = 25 # [years]
+    discount = 8 # [%]
+    
+    def __init__(self, tech, dist, time):
+        """
+        Creating instance of road distribution class for a specific gas phase.
+
+        Parameters
+        ----------
+        tech : str
+            Technology type, new (new), refurbished (ref), existing (ext)
+        dist : str
+            Distribution distance, short (srt), long (lng), on-site (ons)
+
+        Returns
+        -------
+        None.
+        """
+        self.tech = tech
+        self.dist = dist.scenario
+        # Compression
+        if time == 'st':
+            # Methane
+            self.capex_cost_cmp_ch4 = 30000 # [€/kW]
+            self.capex_ref_cmp_ch4 = 1 # [kW]
+            self.sf_cmp_ch4 = 0.5
+            self.opex_fix_cmp_ch4 = 5 # [% of CAPEX]
+            self.el_dem_cmp_ch4 = 0 # [kWh/kgCH4] calculated in economics function
+            # Hydrogen
+            self.capex_cost_cmp_h2 = 60000 # [€/(kgH2/h)]
+            self.capex_ref_cmp_h2 = 1 # [kgH2/h]
+            self.sf_cmp_h2 = 0.5
+            self.opex_fix_cmp_h2 = 5 # [% of CAPEX]
+            self.el_dem_cmp_h2 = 0 # [kWh/kgH2] calculated in economics function
+        elif time == 'lt':
+            # Methane
+            self.capex_cost_cmp_ch4 = 30000 # [€/kW]
+            self.capex_ref_cmp_ch4 = 1 # [kW]
+            self.sf_cmp_ch4 = 0.5
+            self.opex_fix_cmp_ch4 = 5 # [% of CAPEX]
+            self.el_dem_cmp_ch4 = 0 # [kWh/kgCH4] calculated in economics function
+            # Hydrogen
+            self.capex_cost_cmp_h2 = 60000 # [€/(kgH2/h)]
+            self.capex_ref_cmp_h2 = 1 # [kgH2/h]
+            self.sf_cmp_h2 = 0.5
+            self.opex_fix_cmp_h2 = 5 # [% of CAPEX]
+            self.el_dem_cmp_h2 = 0 # [kWh/kgH2] calculated in economics function
+            
+        # Injection
+        if time == 'st':
+            # Methane
+            self.inj_capex_ch4 = 300000 # [€]
+            # Hydrogen
+            self.inj_capex_h2 = 300000 # [€]
+        elif time == 'lt':
+            # Methane
+            self.inj_capex_ch4 = 300000 # [€]
+            # Hydrogen
+            self.inj_capex_h2 = 300000 # [€]
+
+        if dist.scenario == 'ons':
+            # Methane
+            self.capex_cost_cmp_ch4 = 0 # [€/kW]
+            self.inj_capex_ch4 = 0 # [€]
+            # Hydrogen
+            self.capex_cost_cmp_h2 = 0 # [€/(kgH2/h)]
+            self.inj_capex_h2 = 0 # [€]
+            
+        # Pipeline
+        if tech == 'new' and dist.scenario != 'ons':
+            self.distance = dist.distance # [km]
+            if time == 'st':
+                # Methane
+                self.capex_cost_pip_ch4 = 1500 # [€/m]
+                self.opex_fix_pip_ch4 = 2 # [%]
+                self.pip_cap_ch4 = 10000 # [MtCH4/yr]
+                self.pipe_ch4_cost = 0.01 # [€/(kg*1000km)]
+                # Hydrogen
+                self.capex_cost_pip_h2 = 3000 # [€/m]
+                self.opex_fix_pip_h2 = 2 # [%]
+                self.pip_cap_h2 = 3400 # [MtH2/yr]
+                self.pipe_h2_cost = 0.16 # [€/(kg*1000km)]
+            elif time == 'lt':
+                # Methane
+                self.capex_cost_pip_ch4 = 1500 # [€/m]
+                self.opex_fix_pip_ch4 = 2 # [%]
+                self.pip_cap_ch4 = 10000 # [MtCH4/yr]
+                self.pipe_ch4_cost = 0.01 # [€/(kg*1000km)]
+                # Hydrogen
+                self.capex_cost_pip_h2 = 3000 # [€/m]
+                self.opex_fix_pip_h2 = 2 # [%]
+                self.pip_cap_h2 = 3400 # [MtH2/yr]
+                self.pipe_h2_cost = 0.16 # [€/(kg*1000km)]
+            
+        elif tech == 'ref' and dist.scenario != 'ons':
+            self.distance = dist.distance # [km]
+            if time == 'st':
+                # Methane
+                self.capex_cost_pip_ch4 = 0 # [€/m]
+                self.opex_fix_pip_ch4 = 2 # [%]
+                self.pip_cap_ch4 = 10000 # [MtCH4/yr]
+                self.pipe_ch4_cost = 0 # [€/(kg*1000km)]
+                # Hydrogen
+                self.capex_cost_pip_h2 = 500 # [€/m]
+                self.opex_fix_pip_h2 = 2 # [%]
+                self.pip_cap_h2 = 3400 # [MtH2/yr]
+                self.pipe_h2_cost = 0.08 # [€/(kg*1000km)]
+            elif time == 'lt':
+                # Methane
+                self.capex_cost_pip_ch4 = 0 # [€/m]
+                self.opex_fix_pip_ch4 = 2 # [%]
+                self.pip_cap_ch4 = 10000 # [MtCH4/yr]
+                self.pipe_ch4_cost = 0 # [€/(kg*1000km)]
+                # Hydrogen
+                self.capex_cost_pip_h2 = 500 # [€/m]
+                self.opex_fix_pip_h2 = 2 # [%]
+                self.pip_cap_h2 = 3400 # [MtH2/yr]
+                self.pipe_h2_cost = 0.08 # [€/(kg*1000km)]
+                
+                
+        elif tech == 'ext' and dist.scenario != 'ons':
+            self.distance = 1 # [km]
+            if time == 'st':
+                # Methane
+                self.capex_cost_pip_ch4 = 1500 # [€/m]
+                self.opex_fix_pip_ch4 = 2 # [%]
+                self.pip_cap_ch4 = 10000 # [MtCH4/yr]
+                self.pipe_ch4_cost = 0.01 # [€/(kg*1000km)]
+                # Hydrogen
+                self.capex_cost_pip_h2 = 3000 # [€/m]
+                self.opex_fix_pip_h2 = 2 # [%]
+                self.pip_cap_h2 = 3400 # [MtH2/yr]
+                self.pipe_h2_cost = 0.16 # [€/(kg*1000km)]
+            elif time == 'lt':
+                # Methane
+                self.capex_cost_pip_ch4 = 1500 # [€/m]
+                self.opex_fix_pip_ch4 = 2 # [%]
+                self.pip_cap_ch4 = 10000 # [MtCH4/yr]
+                self.pipe_ch4_cost = 0.01 # [€/(kg*1000km)]
+                # Hydrogen
+                self.capex_cost_pip_h2 = 3000 # [€/m]
+                self.opex_fix_pip_h2 = 2 # [%]   
+                self.pip_cap_h2 = 3400 # [MtH2/yr]
+                self.pipe_h2_cost = 0.16 # [€/(kg*1000km)]
+            
+        elif dist.scenario == 'ons':
+            self.distance = 0 # [km]
+            # Methane
+            self.capex_cost_pip = 0 # [€/m]
+            self.opex_fix_pip = 2 # [%]
+            self.pipe_ch4_cost = 0 # [€/(kg*1000km)]
+            # Hydrogen
+            self.capex_cost_pip = 0 # [€/m]
+            self.opex_fix_pip = 2 # [%]
+            self.pipe_h2_cost = 0 # [€/(kg*1000km)]
+        elif time == 'lt':
+            # Methane
+            self.capex_cost_pip = 0 # [€/m]
+            self.opex_fix_pip = 2 # [%]
+            self.pipe_ch4_cost = 0 # [€/(kg*1000km)]
+            # Hydrogen
+            self.capex_cost_pip = 0 # [€/m]
+            self.opex_fix_pip = 2 # [%] 
+            self.pipe_h2_cost = 0 # [€/(kg*1000km)]
+            
+        else:
+            print(f"{tech} is not a valid road distribution technology.")
+        
+    def economics(self, gas_type, flh, bg_flh, gas_hr, gas_yr, el_price, lifetime, discount):
+        """
+        Calculating grid distribution costs.
+        
+        Comment:
+            - Should implement production output pressure, since it can vary!
+
+        Parameters
+        ----------
+        flh : TYPE
+            DESCRIPTION.
+        bg_flh : TYPE
+            DESCRIPTION.
+        gas_hr : TYPE
+            DESCRIPTION.
+        gas_yr : TYPE
+            DESCRIPTION.
+        el_price : TYPE
+            DESCRIPTION.
+        lifetime : TYPE
+            DESCRIPTION.
+        discount : TYPE
+            DESCRIPTION.
+
+        Returns
+        -------
+        None.
+        
+        """
+        if gas_type == 'ch4': # Methane
+            # Compression
+            self.n_gas = gas_hr * (1000 / 16) / 3600 # [mol/s]
+            self.cmp_el = compression(n_gas=self.n_gas, p_out=self.ch4_p, p_in=1, N=4, k=1.3, Z=1, T_in=40, n_is=0.7, n_mot=0.95) # [kW]
+            self.el_dem_cmp = self.cmp_el / gas_hr # [kWh/kgCH4]
+            self.capex_cmp = (bg_flh/flh) * self.capex_cost_cmp_ch4 * self.capex_ref_cmp_ch4 * ((self.cmp_el/self.capex_ref_cmp_ch4)**self.sf_cmp_ch4) # [€]
+            self.opex_cmp = self.capex_cmp * self.opex_fix_cmp_ch4 / 100 # [€/yr]
+            if self.dist != 'ons':
+                self.el_yr = self.el_dem_cmp * gas_yr # [kWh/yr]
+            elif self.dist == 'ons':
+                self.el_yr = 0 # [kWh/yr]
+            self.el_cost = self.el_yr * el_price / 1000 # [€/yr]
+            # Plant level costs
+            self.grid_cost_cmp = kpi.lcoe(gas_yr*13.9/1000, self.capex_cmp, self.opex_cmp + self.el_cost, 0, self.cmp_lifetime, self.discount/100) # [€/MWh]
+            self.grid_cost_inj = kpi.lcoe(gas_yr*13.9/1000, self.inj_capex_ch4, 0, 0, self.inj_lifetime, self.discount/100) # [€/MWh]
+            # Pipeline cost
+            self.grid_cost_pip = self.pipe_ch4_cost * gas_yr * self.distance / 1000 / (gas_yr*13.9/1000) # [€/MWh]
+            # Total grid cost
+            self.dist_lcoe = self.grid_cost_cmp + self.grid_cost_inj + self.grid_cost_pip # [€/MWh]
+            self.dist_lcogas = self.dist_lcoe * 13.9 / 1000 # [€/kgCH4]
+        elif gas_type == 'h2': # Hydrogen
+            # Compression
+            self.n_gas = gas_hr * (1000 / 16) / 3600 # [mol/s]
+            self.cmp_el = compression(n_gas=self.n_gas, p_out=self.h2_p, p_in=1, N=4, k=1.3, Z=1, T_in=40, n_is=0.7, n_mot=0.95) # [kW]
+            self.el_dem_cmp = self.cmp_el / gas_hr # [kWh/kgH2]
+            self.capex_cmp = (bg_flh/flh) * self.capex_cost_cmp_h2 * self.capex_ref_cmp_h2 * ((self.cmp_el/self.capex_ref_cmp_h2)**self.sf_cmp_h2) # [€]
+            self.opex_cmp = self.capex_cmp * self.opex_fix_cmp_h2 / 100 # [€/yr]
+            if self.dist != 'ons':
+                self.el_yr = self.el_dem_cmp * gas_yr # [kWh/yr]
+            elif self.dist == 'ons':
+                self.el_yr = 0 # [kWh/yr]
+            self.el_cost = self.el_yr * el_price / 1000 # [€/yr]
+            # Plant level costs
+            self.grid_cost_cmp = kpi.lcoe(gas_yr*13.9/1000, self.capex_cmp, self.opex_cmp + self.el_cost, 0, self.cmp_lifetime, self.discount/100) # [€/MWh]
+            self.grid_cost_inj = kpi.lcoe(gas_yr*13.9/1000, self.inj_capex_h2, 0, 0, self.inj_lifetime, self.discount/100) # [€/MWh]
+            # Pipeline cost
+            self.grid_cost_pip = self.pipe_h2_cost * gas_yr * self.distance / 1000 / (gas_yr*13.9/1000) # [€/MWh]
+            # Total grid cost
+            self.dist_lcoe = self.grid_cost_cmp + self.grid_cost_inj + self.grid_cost_pip # [€/MWh]
+            self.dist_lcogas = self.dist_lcoe * 33.3 / 1000 # [€/kgCH4]
+            
+    def emissions(self):
+        """
+        Calculating distribution climate impact.
+        
+        Comments:
+            - Not yet defined
+        """
+        self.dist_nci = 0 # [kgCO2eq/MWh]
+        
+        
 """ END-USE CLASSES """
         
 class Trucks():
@@ -1206,7 +1470,7 @@ class Trucks():
     h2_lhv = 33.3 # [kWh/kgH2]
     ch4_lhv = 13.9 # [kWh/kgCH4]
     
-    def __init__(self, time):
+    def __init__(self, time, diesel_ems):
         """
         Creating instance of heavy-duty road transport end-use class.
         
@@ -1224,6 +1488,7 @@ class Trucks():
         -------
         None.
         """
+        self.diesel_ems = diesel_ems # [kgCO2eq/l]
         # Basic truck and RS parameters
         self.truck_lifetime = 10 # [years]
         self.truck_distance = 75000 # [km/yr]
@@ -1299,7 +1564,7 @@ class Trucks():
         #   - Include recompression? At least electricity is comparable!
         
         
-    def carbon_abatement(self, gas_type, alt_lcoe, alt_nci, diesel_ems, bg_eff):
+    def carbon_abatement(self, gas_type, alt_lcoe, alt_nci, bg_eff):
         """
         Calculating carbon abatement cost.
         
@@ -1317,7 +1582,7 @@ class Trucks():
         # Fuel
         self.diesel_cons_yr = self.diesel_cons * self.truck_distance / 100 # [l/yr]
         self.diesel_fuel_cost_yr = self.diesel_cons_yr * (self.diesel_price+self.diesel_rs_cost) # [€/yr]
-        self.diesel_fuel_ems = self.diesel_cons_yr * diesel_ems # [kgCO2eq/yr]
+        self.diesel_fuel_ems = self.diesel_cons_yr * self.diesel_ems # [kgCO2eq/yr]
         self.diesel_nci = self.diesel_fuel_ems / self.truck_distance # [kgCO2eq/km]
         # Total cost of ownership
         self.diesel_truck_opex_cost = self.ice_truck_capex * self.ice_truck_opex / 100 # [€/yr]
@@ -1418,7 +1683,7 @@ class Steel():
         """
         temp = 0 
         
-    def carbon_abatement(self, gas_type, alt_lcoe, alt_nci, diesel_ems, bg_eff):
+    def carbon_abatement(self, gas_type, alt_lcoe, alt_nci, bg_eff):
         """
         Calculating carbon abatement cost.
         
@@ -1448,6 +1713,127 @@ class Steel():
             self.d_ems_mwh = self.d_ems # [kgCO2eq/MWh]
         self.cac = self.d_cost / self.d_ems # [€/tCO2eq]
 
+
+class Ammonia():
+    """
+    Definition...
+    """
+    # Attibutes
+    lifetime = 25 # [years]
+    discount = 8 # [%]
+    ng_cost = 30 # [€/MWh]
+    ng_ems = 200 # [kgCO2/MWh]
+    
+    def __init__(self, time, el_price, el_ems):
+        """
+        Creating instance of ammonia production end-use class.
+
+        Parameters
+        ----------
+        None.
+
+        Returns
+        -------
+        None.
+        """
+        self.nh3_cap = 100000 # [tNH3/yr]
+        self.el_price = el_price # [€/MWh]
+        self.el_ems = el_ems # [kgCO2eq/MWh]
+        if time == 'st':
+            # Methane
+            self.capex_ch4 = 1400 # [€/(tNH3/yr)]
+            self.opex_fix_ch4 = 2.5 # [%]
+            self.el_cons_ch4 = 83 # [kWh/tNH3]
+            self.ch4_cons = 11 # [MWh/tNH3]
+            # Hydrogen
+            self.capex_h2 = 750 # [€/(tNH3/yr)]
+            self.opex_fix_h2 = 3 # [%]
+            self.el_cons_h2 = 650 # [kWh/tNH3]
+            self.h2_cons = (3/17) * 1000 * 33.3 / 1000 # [MWh/tNH3]
+        elif time == 'lt':
+            # Methane
+            self.capex_ch4 = 1400 # [€/(tNH3/yr)]
+            self.opex_fix_ch4 = 2.5 # [%]
+            self.el_cons_ch4 = 83 # [kWh/tNH3]
+            self.ch4_cons = 8.9 # [MWh/tNH3]
+            # Hydrogen
+            self.capex_h2 = 750 # [€/(tNH3/yr)]
+            self.opex_fix_h2 = 3 # [%]
+            self.el_cons_h2 = 650 # [kWh/tNH3]
+            self.h2_cons = (3/17) * 1000 * 33.3 / 1000 # [MWh/tNH3]
+        
+    def economics(self):
+        """
+        Calculating end use costs.
+
+        Returns
+        -------
+        None.
+        """
+        temp = 0 
+        
+    def carbon_abatement(self, gas_type, alt_lcoe, alt_nci, bg_eff):
+        """
+        Calculating carbon abatement cost.
+        
+        Returns
+        -------
+        cac : float
+            Carbon abatement cost [€/tCO2eq]
+        
+        """
+        # Reference system (methane-based)
+        # Cost
+        self.capex_cost = self.capex_ch4 * self.nh3_cap # [€]
+        self.opex_cost = self.capex_cost * self.opex_fix_ch4 / 100 # [€/yr]
+        self.el_cost = self.el_cons_ch4 * self.nh3_cap * self.el_price / 1000 # [€/yr]
+        self.fuel_cost = self.ch4_cons * self.nh3_cap * self.ng_cost # [€/yr]
+        self.ref_cost = kpi.lcoe(self.nh3_cap, self.capex_cost, self.opex_cost+self.el_cost+self.fuel_cost, 0, self.lifetime, self.discount/100)
+        # Emissions
+        self.el_emissions = self.el_cons_ch4 * self.nh3_cap * self.el_ems / 1000000 # [tCO2/yr]
+        self.fuel_emissions = self.ch4_cons * self.nh3_cap * self.ng_ems / 1000 # [tCO2/yr]
+        self.ref_emissions = (self.el_emissions + self.fuel_emissions) / self.nh3_cap # [tCO2/yr]
+        if gas_type == 'ch4':
+            # Cost
+            self.capex_cost = self.capex_ch4 * self.nh3_cap # [€]
+            self.opex_cost = self.capex_cost * self.opex_fix_ch4 / 100 # [€/yr]
+            self.el_cost = self.el_cons_ch4 * self.nh3_cap * self.el_price / 1000 # [€/yr]
+            self.fuel_cost = self.ch4_cons * self.nh3_cap * alt_lcoe # [€/yr]
+            self.ch4_cost = kpi.lcoe(self.nh3_cap, self.capex_cost, self.opex_cost+self.el_cost+self.fuel_cost, 0, self.lifetime, self.discount/100)
+            # Emissions
+            self.el_emissions = self.el_cons_ch4 * self.nh3_cap * self.el_ems / 1000000 # [tCO2/yr]
+            self.bio_emissions = self.ng_ems * self.nh3_cap / 1000 # [tCO2/yr]
+            self.fuel_emissions = self.ch4_cons * self.nh3_cap * alt_nci / 1000 # [tCO2/yr]
+            self.ch4_emissions = (self.el_emissions + self.fuel_emissions) / self.nh3_cap # [tCO2/yr]
+            # Difference
+            self.d_cost = (self.ch4_cost - self.ref_cost) # [€/tNH3]
+            self.d_ems = (self.ref_emissions - self.ch4_emissions) # [tCO2eq/tNH3]
+            self.d_cost_mwh = self.d_cost / self.ch4_cons # [€/MWh]
+            self.d_ems_mwh = self.d_ems / self.ch4_cons # [tCO2eq/MWh]
+            self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
+            self.d_ems_bg = self.d_ems_mwh * bg_eff # [tCO2eq/MWh biogas]
+        if gas_type == 'h2':
+            # Cost
+            self.capex_cost = self.capex_h2 * self.nh3_cap # [€]
+            self.opex_cost = self.capex_cost * self.opex_fix_h2 / 100 # [€/yr]
+            self.el_cost = self.el_cons_h2 * self.nh3_cap * self.el_price / 1000 # [€/yr]
+            self.fuel_cost = self.h2_cons * self.nh3_cap * alt_lcoe # [€/yr]
+            self.h2_cost = kpi.lcoe(self.nh3_cap, self.capex_cost, self.opex_cost+self.el_cost+self.fuel_cost, 0, self.lifetime, self.discount/100)
+            # Emissions
+            self.el_emissions = self.el_cons_h2 * self.nh3_cap * self.el_ems / 1000000 # [tCO2/yr]
+            self.bio_emissions = self.ng_ems * self.nh3_cap / 1000 # [tCO2/yr]
+            self.fuel_emissions = self.h2_cons * self.nh3_cap * alt_nci / 1000 # [tCO2/yr]
+            self.h2_emissions = (self.el_emissions + self.fuel_emissions) / self.nh3_cap # [tCO2/yr]
+            # Difference
+            self.d_cost = (self.h2_cost - self.ref_cost) # [€/tNH3]
+            self.d_ems = (self.ref_emissions - self.h2_emissions) # [tCO2eq/tNH3]
+            self.d_cost_mwh = self.d_cost / self.h2_cons # [€/MWh]
+            self.d_ems_mwh = self.d_ems / self.h2_cons # [tCO2eq/MWh]
+            self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
+            self.d_ems_bg = self.d_ems_mwh * bg_eff # [tCO2eq/MWh biogas]
+            
+        # Carbon abatement cost
+        self.cac = self.d_cost / self.d_ems # [€/tCO2]
 
 
 """ Calculations """
