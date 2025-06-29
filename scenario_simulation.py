@@ -105,6 +105,9 @@ class Carbon():
 class Electricity():
     """
     Description...
+    
+    Comments:
+        - Consider including payment for balancing services?
     """
     
     def __init__(self, scenario, bg_flh, time):
@@ -125,22 +128,30 @@ class Electricity():
         if scenario == "li":
             if time == 'st':
                 self.price = 60 # [€/MWh]
+                self.price_base = 60 # [€/MWh] Price for non-flexible end-use
+                self.price_balance = 0 # [€/MWx?] Payment for balancing services
                 self.ems = 30 # [kgCO2eq/MWh]
                 self.flh = bg_flh # [hrs/yr]
                 self.bg_st_days = 0 # [days]
             elif time == 'lt':
                 self.price = 70 # [€/MWh]
+                self.price_base = 70 # [€/MWh] Price for non-flexible end-use
+                self.price_balance = 0 # [€/MWx?] Payment for balancing services
                 self.ems = 30 # [kgCO2eq/MWh]
                 self.flh = bg_flh # [hrs/yr]
                 self.bg_st_days = 0 # [days]
         elif scenario == "hi":
             if time == 'st':
                 self.price = 30 # [€/MWh]
+                self.price_base = 60 # [€/MWh] Price for non-flexible end-use
+                self.price_balance = 20 # [€/MWx?] Payment for balancing services
                 self.ems = 30 # [kgCO2eq/MWh]
                 self.flh = bg_flh / 2 # [hrs/yr]
                 self.bg_st_days = 5 # [days]
             elif time == 'lt':
                 self.price = 20 # [€/MWh]
+                self.price_base = 70 # [€/MWh] Price for non-flexible end-use
+                self.price_balance = 10 # [€/MWx?] Payment for balancing services
                 self.ems = 30 # [kgCO2eq/MWh]
                 self.flh = bg_flh / 2 # [hrs/yr]
                 self.bg_st_days = 5 # [days]
@@ -226,6 +237,36 @@ class Time():
             self.years = 10 # [years]
         elif scenario == "lt":
             self.years = 25 # [years]
+            
+
+class DAC():
+    """
+    Description...
+    """
+    
+    def __init__(self, time):
+        """
+        Class containing direct air capture parameters.
+        
+        Comments:
+            - Electricity consumption not implemented
+
+        Parameters
+        ----------
+        time : TYPE
+            DESCRIPTION.
+
+        Returns
+        -------
+        None.
+
+        """
+        if time == 'st':
+            self.cost = 500 # [€/tCO2]
+            self.el = 0 # [kWh/tCO2]
+        elif time == 'lt':
+            self.cost = 150 # [€/tCO2]
+            self.el = 0 # [kWh/tCO2]
 
 
 class Scenario():
@@ -311,7 +352,6 @@ class Scenario():
         return f"{self.name}: Biogas: {self.biogas_scen}, Gas infrastructure: {self.gas_scen}, Electricity: {self.el_scen}, Carbon: {self.carbon_scen}, Distance: {self.distance_scen}, Time: {self.time_scen}"
 
     
-    # Define functions for calculating what is now in "pathways_v1"
     def analysis(self):
         """
         Function for initiating pathway performance calculations.
@@ -331,7 +371,9 @@ class Scenario():
         self.carbon = Carbon(self.carbon_scen) # Carbon infrastructure (Could be more specific for different technologies?)
         self.gas_distribution = Distribution(self.distance_scen) # Distance (currently not using distances directly, could be combined with gas infrastructure)
         # self.techno_economics = TechnoEconomics(time_scen) (This could replace the time class if not used for anything else)
-
+        # Define auxiliary technologies
+        self.dac = DAC(self.time_scen)
+        # self.cdr = CDR(self.time_scen) (maybe Carbon class is enough?)
         
         # Create conversion technologies
         self.conversions = {}
@@ -345,7 +387,7 @@ class Scenario():
                 meth_tech = conv.split('_')[1] # What methanation technology?
                 meth_co2 = conv.split('_')[2] # What CO2 source?
                 meth_elz = conv.split('_')[3] # What electrolyzer?
-                self.conversions[conv] = paths.Methanation(meth_tech, meth_co2, meth_elz, self.time_scen)
+                self.conversions[conv] = paths.Methanation(meth_tech, meth_co2, meth_elz, self.time_scen, self.dac)
             # SMR
             elif 'smr' in conv:
                 smr_tech = conv.split('_')[1] # What SMR technology?
@@ -387,9 +429,22 @@ class Scenario():
             if 'stl' in use:
                 self.end_uses[use] = paths.Steel()
                 
-            # Ammonia (cost constant in future due to developed technology?) (Should it be a product, i.e. fuel or fertilizer?)
+            # Ammonia
             if 'nh3' in use:
-                self.end_uses[use] = paths.Ammonia(self.time_scen, self.electricity.price, self.electricity.ems)
+                self.end_uses[use] = paths.Ammonia(self.time_scen, self.electricity.price_base, self.electricity.ems)
+                
+            # Methanol
+            if 'meoh' in use:
+                self.end_uses[use] = paths.Methanol(self.time_scen, self.electricity.price_base, self.electricity.ems, self.dac)
+            
+            # Industrial heating
+            # if 'ht' in use:
+                # self.end_uses[use] = paths.Heating(self.time_scen)
+                
+            # Electricity generation
+            if 'pow' in use:
+                self.end_uses[use] = paths.Power(self.time_scen)
+
                         
         
         # Calculate pathway cost and climate impact
@@ -411,13 +466,14 @@ class Scenario():
                     # Create a copy of distribution class for the specific pathway
                     pw_dist = copy.deepcopy(dist_cls)
                     # Calculate distribution cost
-                    pw_dist.economics(pw_conv.gas_type, self.electricity.flh, self.biogas.bg_flh, pw_conv.gas_hr, pw_conv.gas_yr, self.electricity.price, self.lifetime, self.discount)
+                    pw_dist.economics(pw_conv.gas_type, self.electricity.flh, self.biogas.bg_flh, pw_conv.gas_hr, pw_conv.gas_yr, self.electricity.price_base, self.lifetime, self.discount)
                     # Calculate distribution climate impact
                     pw_dist.emissions()
                     # Create a copy of distribution class for the specific pathway
                     pw_use = copy.deepcopy(use_cls)
                     # Calculate end-use cost (not implemented, could be used if we need storage etc. due to electricity/gas scenarios)
                     use_lcoe = 0
+                    # pw_use.economics(pw_conv.gas_type)
                     # Calculate end-use climate impact
                     use_nci = 0
                     # Calculate distributed LCOE and NCI

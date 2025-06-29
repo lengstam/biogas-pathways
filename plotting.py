@@ -17,10 +17,9 @@ def cost_ems(scenarios, scen_plot, pw_plot):
     plt.axhline(0, color='gray')
     for scen in scenarios:
         for pw in scenarios[scen].pathways:
-            if all(x in scenarios[scen].full_scenario for x in scen_plot):
-                if all(x in pw for x in pw_plot):
+            if all(x in scenarios[scen].full_scenario for x in scen_plot) and (scen_plot or pw_plot):
+                if all(x in pw for x in pw_plot) and (scen_plot or pw_plot):
                     plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems_mwh, scenarios[scen].pathways[pw]['End-use'].d_cost_mwh, marker='o', color='red', markersize=7)
-                    # plt.plot(-scenarios[scen].pathways[pw]['CI reduction'], scenarios[scen].pathways[pw]['Cost change'], marker='o', color='red', markersize=7)
             # Define gas
             if 'upgr' in pw or 'meth' in pw:
                 color = 'forestgreen'
@@ -28,7 +27,6 @@ def cost_ems(scenarios, scen_plot, pw_plot):
                 color = 'steelblue'
             # Plot
             plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems_mwh, scenarios[scen].pathways[pw]['End-use'].d_cost_mwh, marker='o', color=color, markersize=5)
-            # plt.plot(-scenarios[scen].pathways[pw]['CI reduction'], scenarios[scen].pathways[pw]['Cost change'], marker='o', color='red', markersize=7)
     plt.xlim(-1.5,0)
     plt.ylim(-200,1000)
     plt.xlabel('Emission reduction [kgCO2eq/MWh]')
