@@ -22,7 +22,7 @@ class Biogas():
     bg_co2_frac = 0.37
 
     
-    def __init__(self, scenario):
+    def __init__(self, scenario, time):
         """
         Class containing biogas scenario parameters (and later modelling?)
 
@@ -38,19 +38,35 @@ class Biogas():
         """
         # Carbon infrastructure
         if scenario == "sml":
-            self.bg_size = 250 # [Nm3/h]
-            self.bg_ch4_hr = self.bg_size * (1-self.bg_co2_frac) / 0.0224 # [mol/h]
-            self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
-            self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
-            self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
-            self.bg_price = 75 # [€/MWh]
+            if time == 'st':
+                self.bg_size = 250 # [Nm3/h]
+                self.bg_ch4_hr = self.bg_size * (1-self.bg_co2_frac) / 0.0224 # [mol/h]
+                self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
+                self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
+                self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
+                self.bg_price = 75 # [€/MWh]
+            elif time == 'lt':
+                self.bg_size = 250 # [Nm3/h]
+                self.bg_ch4_hr = self.bg_size * (1-self.bg_co2_frac) / 0.0224 # [mol/h]
+                self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
+                self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
+                self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
+                self.bg_price = 75 # [€/MWh]
         elif scenario == "lrg":
-            self.bg_size = 1500 # [Nm3/h]
-            self.bg_ch4_hr = self.bg_size * (1-self.bg_co2_frac) / 0.0224 # [mol/h]
-            self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
-            self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
-            self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
-            self.bg_price = 50 # [€/MWh]
+            if time == 'st':
+                self.bg_size = 1500 # [Nm3/h]
+                self.bg_ch4_hr = self.bg_size * (1-self.bg_co2_frac) / 0.0224 # [mol/h]
+                self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
+                self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
+                self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
+                self.bg_price = 50 # [€/MWh]
+            elif time == 'lt':
+                self.bg_size = 1500 # [Nm3/h]
+                self.bg_ch4_hr = self.bg_size * (1-self.bg_co2_frac) / 0.0224 # [mol/h]
+                self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
+                self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
+                self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
+                self.bg_price = 50 # [€/MWh]
 
 
 class Carbon():
@@ -59,7 +75,7 @@ class Carbon():
     """
     
     
-    def __init__(self, scenario):
+    def __init__(self, scenario, time):
         """
         Class containing carbon scenario parameters (and later modelling?)
         
@@ -79,27 +95,51 @@ class Carbon():
         """
         # Carbon infrastructure
         if scenario == "low":
-            # Gaseous
-            self.co2_value = 100 # [€/tCO2]
-            self.co2_chain_leakage = 0.01
-            self.co2_cdr_cost = 70 # [€/tCO2]
-            self.co2_ems = 0 # [tCO2/tCO2eq]
-            # Solid
-            self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
-            self.mpc_chain_leakage = 0.1
-            self.mpc_cdr_cost = 10 # [€/tMPC] 
-            self.mpc_ems = 0 # [tCO2/tMPC]
+            if time == 'st':
+                # Gaseous
+                self.co2_value = 150 # [€/tCO2]
+                self.co2_chain_leakage = 0.01
+                self.co2_cdr_cost = 100 # [€/tCO2]
+                self.co2_ems = 0 # [tCO2/tCO2eq]
+                # Solid
+                self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
+                self.mpc_chain_leakage = 0.1
+                self.mpc_cdr_cost = 20 # [€/tMPC] 
+                self.mpc_ems = 0 # [tCO2/tMPC]
+            elif time == 'lt':
+                # Gaseous
+                self.co2_value = 150 # [€/tCO2]
+                self.co2_chain_leakage = 0.01
+                self.co2_cdr_cost = 70 # [€/tCO2]
+                self.co2_ems = 0 # [tCO2/tCO2eq]
+                # Solid
+                self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
+                self.mpc_chain_leakage = 0.1
+                self.mpc_cdr_cost = 10 # [€/tMPC] 
+                self.mpc_ems = 0 # [tCO2/tMPC]
         elif scenario == "hgh":
-            # Gaseous
-            self.co2_value = 200 # [€/tCO2]
-            self.co2_chain_leakage = 0.01
-            self.co2_cdr_cost = 50 # [€/tCO2]
-            self.co2_ems = 0 # [tCO2/tCO2eq]
-            # Solid
-            self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
-            self.mpc_chain_leakage = 0.1
-            self.mpc_cdr_cost = 10 # [€/tMPC]
-            self.mpc_ems = 0 # [tCO2/tMPC]
+            if time == 'st':
+                # Gaseous
+                self.co2_value = 200 # [€/tCO2]
+                self.co2_chain_leakage = 0.01
+                self.co2_cdr_cost = 100 # [€/tCO2]
+                self.co2_ems = 0 # [tCO2/tCO2eq]
+                # Solid
+                self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
+                self.mpc_chain_leakage = 0.1
+                self.mpc_cdr_cost = 20 # [€/tMPC]
+                self.mpc_ems = 0 # [tCO2/tMPC]
+            if time == 'lt':
+                # Gaseous
+                self.co2_value = 300 # [€/tCO2]
+                self.co2_chain_leakage = 0.01
+                self.co2_cdr_cost = 70 # [€/tCO2]
+                self.co2_ems = 0 # [tCO2/tCO2eq]
+                # Solid
+                self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
+                self.mpc_chain_leakage = 0.1
+                self.mpc_cdr_cost = 10 # [€/tMPC]
+                self.mpc_ems = 0 # [tCO2/tMPC]
             
 
 class Electricity():
@@ -165,7 +205,11 @@ class Gas():
     def __init__(self, scenario):
         """
         Class containing gas infrastructure scenario parameters (not implemented).
-
+        
+        Comments:
+            - Could also include values for CAPEX estimation if using learning rates, e.g. regarding technology deployment?
+            - Could implement something for using methane as a hydrogen carrier? But maybe this happens in 
+        
         Parameters
         ----------
         scenario : str
@@ -177,10 +221,20 @@ class Gas():
 
         """
         if scenario == "ch4":
-            temp=0
-            # Could also include values for CAPEX estimation, e.g. regarding technology deployment?
+            # Included distribution technologies in methane scenario
+            self.scen = 'ch4'
+            self.ch4_dist = ['grid_ext']
+            self.h2_dist = ['road_cmps']
         elif scenario == "h2":
-            temp=0
+            # Included distribution technologies in hydrogen scenario
+            self.scen = 'h2'
+            self.ch4_dist = ['road_cmp']
+            self.h2_dist = ['grid_ext']
+        elif scenario == "nan":
+            # Included distribution technologies in no grid scenario
+            self.scen = 'nan'
+            self.ch4_dist = ['road_cmp']
+            self.h2_dist = ['road_cmp']
             
             
 class Distribution():
@@ -365,10 +419,10 @@ class Scenario():
         """
         # Define scenario-specific parameters
         self.time = Time(self.time_scen) # Time horizon 
-        self.biogas = Biogas(self.biogas_scen) # Biogas system
+        self.biogas = Biogas(self.biogas_scen, self.time_scen) # Biogas system
         self.gas = Gas(self.gas_scen) # Gas infrastructure
-        self.electricity = Electricity(self.el_scen, self.biogas.bg_flh, self.time_scen) # Electricity system
-        self.carbon = Carbon(self.carbon_scen) # Carbon infrastructure (Could be more specific for different technologies?)
+        self.electricity = Electricity(self.el_scen, self.biogas.bg_flh, self.time_scen) # Electricity system (could be both intermittency and overall price level, if the latter is not implicit in future?)
+        self.carbon = Carbon(self.carbon_scen, self.time_scen) # Carbon infrastructure (Could be more specific for different technologies?)
         self.gas_distribution = Distribution(self.distance_scen) # Distance (currently not using distances directly, could be combined with gas infrastructure)
         # self.techno_economics = TechnoEconomics(time_scen) (This could replace the time class if not used for anything else)
         # Define auxiliary technologies
@@ -403,9 +457,10 @@ class Scenario():
                 self.conversions[conv] = paths.Electrolysis(elz_tech, self.time_scen)
                 
             
-        # Create distribution technologies
+        # Create distribution technologies (based on pathway or gas scenario)
         self.distributions = {}
-        for dist in self.distribution: # THIS COULD BE BASED ON GAS SCENARIO INSTEAD
+        # if 
+        for dist in self.distribution:
             # Road distribution
             if 'road' in dist:
                 road_tech = dist.split('_')[1]
@@ -414,10 +469,9 @@ class Scenario():
             if 'grid' in dist:
                 grid_tech = dist.split('_')[1]
                 self.distributions[dist] = paths.Grid(grid_tech, self.gas_distribution, self.time_scen) 
-            # On-site use
             
             
-        # Create end-uses
+        # Create end-uses (Gas infrastructure could be relevant to implement into end-uses, e.g. CH4- or H2-based processes. Or should we simply assume that both options exist regardless?)
         self.end_uses = {}
         for use in self.end_use:
             # Heavy-duty road transport (assuming gaseous H2)
@@ -453,7 +507,12 @@ class Scenario():
             for dist_name, dist_cls in self.distributions.items():
                 for use_name, use_cls in self.end_uses.items():
                     # Skip infeasible pathway combinations
-                    if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated
+                    if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated regardless
+                        continue
+                    # Skip distribution pathways due to gas scenario
+                    if conv_cls.gas_type == 'ch4' and dist_name not in self.gas.ch4_dist:
+                        continue
+                    elif conv_cls.gas_type == 'h2' and dist_name not in self.gas.h2_dist:
                         continue
                     # Create a copy of distribution class for the specific pathway
                     pw_conv = copy.deepcopy(conv_cls)

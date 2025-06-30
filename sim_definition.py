@@ -33,7 +33,6 @@ Comments:
     - Focus on energy carrier, not necessarily use, i.e. CH4 conversion to H2 at use site an option?
         - In some cases (e.g. ammonia, and partly methanol), CH4 essentially means on-site H2 production
         - Would need to combine CH4 distribution with H2 production and use?
-            - Preliminary gas scenario based on this added (but not implemented)
             - But maye automatically inplied in some sectors, as mentioned?
     - Is size of demand (plant/infrastructure) relevant? (used in Shafiee and Schrag, 2024)
         - Also varaibility of demand, at least for balancing electricity generation
@@ -42,6 +41,7 @@ Comments:
       and large scale production etc? Means we don't need learning rates either, but could assume for future
       based on literature estimates
     - CCS possible for large-scale methane use?
+        - E.g. ammonia and methanol production
     - Heat integration possible for on-site gas production (at demand)?
     - Should diesel price be w/ or w/o taxes? Make sure it is the same in all pathway classes!
         - Fossil fuel prices key sensitivity parameter!
@@ -56,6 +56,9 @@ Comments:
     - Could be interesting to keep end-uses separate and investigate H2 vs. CH4 for each of them individually?
         - But probably makes them the main focus. Do we want that?
     - Should the cost of DAC also be linked to the carbon scenario? e-methanol should be cheaper e.g?
+    - Maybe operational flexibility should be part of the conversion pathway rather than a background scenario?
+        - Would be a way of implementing it only for the relevant (electricity consuming) technologies
+    - Should CAC also be related to amount of biogas somehow? Does it impact the actual value?
 """
 
 from itertools import product
@@ -65,15 +68,16 @@ import other
 import pandas as pd
 
 """ Defining technological pathways """
-# Methane conversion technologies (all not implemented)
+# Methane conversion technologies
     # Upgrading: amine scrubbing (upgr_as), membrane (upgr_me)
     # Methanation: (meth) + biological (bio) or catalytic (cat) + biogas (bg) or direct air capture (dac) + electrolyzer type (pem) or (alk)
-# Hydrogen conversion technologies (all not implemented)
+# Hydrogen conversion technologies
     # Steam methane reforming: biogas (smr_gf_bg), biomethane (smr_gf_bm), biogas electrified (smr_el_bg), biomethane electrified (smr_el_bm)
     # Methane pyrolysis: plasma (mp_pla)
     # Electrolysis: proton-exchange membrane (elz_pem), alkaline (elz_alk)
 
 # Consider creating a separate list, and overall run, for the reference technologies?
+# Consider including operational flexibility as part of the conversion technologies instead of backgroud system!
 conversion = ['upgr_as','meth_bio_bg_pem','smr_gf_bg','smr_el_bm','mp_pla']
 
 # Distribution technologies (to be implemented as part of gas infrastructure scenarios)
@@ -92,9 +96,9 @@ end_use = ['hdr','stl','nh3','meoh','pow']
 """ Defining background system scenarios """
 # Biogas: small-scale (sml), large-scale (lrg)
 biogas = ['sml','lrg']
-# Gas: methane-based (ch4), hydrogen-based (h2), methane as hydrogen carrier (ch4-h2; not implemented)
+# Gas: methane-based (ch4), hydrogen-based (h2), no grid (nan) methane as hydrogen carrier (ch4-h2; not implemented)
 gas = ['ch4','h2']
-# Electricity: low intermittency (li), high intermittency (hi)
+# Electricity: low intermittency (li), high intermittency (hi) (consider simply having higher and lower prices, if flexibility is put in pathways)
 el = ['li','hi']
 # Carbon: less developed low value (low), more developed high value (high)
 carbon = ['low','hgh']
@@ -134,12 +138,12 @@ for name, scen in scenarios.items():
             opt_pw_nci[scen.describe()][end_use] = (path, nci)
             
 # Create dataframes per end-use
-cac_end_use = other.dict_to_df(opt_pw_cac, 'CAC')
-nci_end_use = other.dict_to_df(opt_pw_nci, 'NCI')    
+results_cac = other.dict_to_df(opt_pw_cac, 'CAC')
+results_nci = other.dict_to_df(opt_pw_nci, 'NCI')    
 
 """ Plotting """
 # Plot cost vs. emissions difference
-scen_plot = [] # Define specific scenario parameters to highlight
+scen_plot = ['hgh'] # Define specific scenario parameters to highlight
 pw_plot = [] # Define specific pathways to highlight
 plot.cost_ems(scenarios, scen_plot, pw_plot)
 
