@@ -67,6 +67,10 @@ class Biogas():
                 self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
                 self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
                 self.bg_price = 50 # [€/MWh]
+        
+        # Biogas storage (short- and long-term?)
+        self.bg_st_capex_cost = 7500 # [€/t] (biogas or biomethane?)
+        self.bg_st_opex_fix = 2 # [% of CAPEX]
 
 
 class Carbon():
@@ -97,7 +101,7 @@ class Carbon():
         if scenario == "low":
             if time == 'st':
                 # Gaseous
-                self.co2_value = 150 # [€/tCO2]
+                self.co2_value = 120 # [€/tCO2]
                 self.co2_chain_leakage = 0.01
                 self.co2_cdr_cost = 100 # [€/tCO2]
                 self.co2_ems = 0 # [tCO2/tCO2eq]
@@ -108,7 +112,7 @@ class Carbon():
                 self.mpc_ems = 0 # [tCO2/tMPC]
             elif time == 'lt':
                 # Gaseous
-                self.co2_value = 150 # [€/tCO2]
+                self.co2_value = 120 # [€/tCO2]
                 self.co2_chain_leakage = 0.01
                 self.co2_cdr_cost = 70 # [€/tCO2]
                 self.co2_ems = 0 # [tCO2/tCO2eq]
@@ -167,34 +171,38 @@ class Electricity():
         # Electricity system (CONSIDER WHEN/IF BIOGAS STORAGE MAKES SENSE)
         if scenario == "li":
             if time == 'st':
-                self.price = 60 # [€/MWh]
+                self.price_flex = 30 # [€/MWh]
                 self.price_base = 60 # [€/MWh] Price for non-flexible end-use
                 self.price_balance = 0 # [€/MWx?] Payment for balancing services
                 self.ems = 30 # [kgCO2eq/MWh]
-                self.flh = bg_flh # [hrs/yr]
-                self.bg_st_days = 0 # [days]
+                self.flh_flex = 4000 # [hrs/yr]
+                self.bg_st_days_base = 0 # [days]
+                self.bg_st_days_flex = 5 # [days]
             elif time == 'lt':
-                self.price = 70 # [€/MWh]
-                self.price_base = 70 # [€/MWh] Price for non-flexible end-use
+                self.price_flex = 25 # [€/MWh]
+                self.price_base = 75 # [€/MWh] Price for non-flexible end-use
                 self.price_balance = 0 # [€/MWx?] Payment for balancing services
                 self.ems = 30 # [kgCO2eq/MWh]
-                self.flh = bg_flh # [hrs/yr]
-                self.bg_st_days = 0 # [days]
+                self.flh_flex = 4000 # [hrs/yr]
+                self.bg_st_days_base = 0 # [days]
+                self.bg_st_days_flex = 5 # [days]
         elif scenario == "hi":
             if time == 'st':
-                self.price = 30 # [€/MWh]
-                self.price_base = 60 # [€/MWh] Price for non-flexible end-use
-                self.price_balance = 20 # [€/MWx?] Payment for balancing services
+                self.price_flex = 50 # [€/MWh]
+                self.price_base = 100 # [€/MWh] Price for non-flexible end-use
+                self.price_balance = 0 # [€/MWx?] Payment for balancing services
                 self.ems = 30 # [kgCO2eq/MWh]
-                self.flh = bg_flh / 2 # [hrs/yr]
-                self.bg_st_days = 5 # [days]
+                self.flh_flex = 4000 # [hrs/yr]
+                self.bg_st_days_base = 0 # [days]
+                self.bg_st_days_flex = 5 # [days]
             elif time == 'lt':
-                self.price = 20 # [€/MWh]
-                self.price_base = 70 # [€/MWh] Price for non-flexible end-use
-                self.price_balance = 10 # [€/MWx?] Payment for balancing services
+                self.price_flex = 40 # [€/MWh]
+                self.price_base = 120 # [€/MWh] Price for non-flexible end-use
+                self.price_balance = 0 # [€/MWx?] Payment for balancing services
                 self.ems = 30 # [kgCO2eq/MWh]
-                self.flh = bg_flh / 2 # [hrs/yr]
-                self.bg_st_days = 5 # [days]
+                self.flh_flex = 4000 # [hrs/yr]
+                self.bg_st_days_base = 0 # [days]
+                self.bg_st_days_flex = 5 # [days]
             
 
 class Gas():
@@ -224,7 +232,7 @@ class Gas():
             # Included distribution technologies in methane scenario
             self.scen = 'ch4'
             self.ch4_dist = ['grid_ext']
-            self.h2_dist = ['road_cmps']
+            self.h2_dist = ['road_cmp']
         elif scenario == "h2":
             # Included distribution technologies in hydrogen scenario
             self.scen = 'h2'
@@ -350,10 +358,6 @@ class Scenario():
     lifetime = 25 # [years]
     discount = 8 # [%]
     
-    # Biogas storage
-    bg_st_capex_cost = 7500 # [€/t] (biogas or biomethane?)
-    bg_st_opex_fix = 2 # [% of CAPEX]
-    
     
     def __init__(self, name, biogas, gas, el, carbon, distance, time, conversion, distribution, end_use):
         """
@@ -406,11 +410,14 @@ class Scenario():
         return f"{self.name}: Biogas: {self.biogas_scen}, Gas infrastructure: {self.gas_scen}, Electricity: {self.el_scen}, Carbon: {self.carbon_scen}, Distance: {self.distance_scen}, Time: {self.time_scen}"
 
     
-    def analysis(self):
+    def analysis(self, cac_mode):
         """
         Function for initiating pathway performance calculations.
         
-        Comments:
+        Parameters
+        ----------
+        cac_mode : str
+            Sets how carbon abatement cost is calculated, either assuming existing infrastructure (opex) or assuming new infrastructure must be constructed depending on gas scenario (capex)
 
         Returns
         -------
@@ -435,28 +442,34 @@ class Scenario():
             # Biogas upgrading
             if 'upgr' in conv:
                 upgr_tech = conv.split('_')[1] # What upgrading technology?
-                self.conversions[conv] = paths.Upgrading(upgr_tech, self.time_scen)
+                upgr_mode = conv.split('_')[2] # What operational mode?
+                self.conversions[conv] = paths.Upgrading(upgr_tech, upgr_mode, self.time_scen)
             # Methanation
             elif 'meth' in conv:
                 meth_tech = conv.split('_')[1] # What methanation technology?
                 meth_co2 = conv.split('_')[2] # What CO2 source?
                 meth_elz = conv.split('_')[3] # What electrolyzer?
-                self.conversions[conv] = paths.Methanation(meth_tech, meth_co2, meth_elz, self.time_scen, self.dac)
+                meth_mode = conv.split('_')[4] # What operational mode?
+                self.conversions[conv] = paths.Methanation(meth_tech, meth_co2, meth_elz, meth_mode, self.time_scen, self.dac)
             # SMR
             elif 'smr' in conv:
                 smr_tech = conv.split('_')[1] # What SMR technology?
                 smr_gas = conv.split('_')[2] # What concept (upgraded biogas or not)?
-                self.conversions[conv] = paths.Reforming(smr_tech, smr_gas, self.time_scen)
+                smr_mode = conv.split('_')[3] # What operational mode?
+                self.conversions[conv] = paths.Reforming(smr_tech, smr_gas, smr_mode, self.time_scen)
             # Methane pyrolysis
             elif 'mp' in conv:
                 mp_tech = conv.split('_')[1] # What MP technology?
-                self.conversions[conv] = paths.Pyrolysis(mp_tech, self.time_scen)
+                mp_mode = conv.split('_')[2] # What operational mode?
+                self.conversions[conv] = paths.Pyrolysis(mp_tech, mp_mode, self.time_scen)
             # Electrolysis
             elif 'elz' in conv and 'meth' not in conv:
                 elz_tech = conv.split('_')[1] # What electrolyzer technology?
-                self.conversions[conv] = paths.Electrolysis(elz_tech, self.time_scen)
+                elz_mode = conv.split('_')[2] # What operational mode?
+                self.conversions[conv] = paths.Electrolysis(elz_tech, elz_mode, self.time_scen)
                 
             
+        # PUT FLEXIBILITY IN DISTRIBUTION BASED ON CONVERSION (HOW?)
         # Create distribution technologies (based on pathway or gas scenario)
         self.distributions = {}
         # if 
@@ -476,28 +489,28 @@ class Scenario():
         for use in self.end_use:
             # Heavy-duty road transport (assuming gaseous H2)
             if 'hdr' in use:
-                self.end_uses[use] = paths.Trucks(self.time_scen, self.diesel_ems)
+                self.end_uses[use] = paths.Trucks(self.time_scen, self.diesel_ems, self.gas_scen, cac_mode)
             # Maritime transport
             
             # Steel
             if 'stl' in use:
-                self.end_uses[use] = paths.Steel()
+                self.end_uses[use] = paths.Steel(self.gas_scen, cac_mode)
                 
             # Ammonia
             if 'nh3' in use:
-                self.end_uses[use] = paths.Ammonia(self.time_scen, self.electricity.price_base, self.electricity.ems)
+                self.end_uses[use] = paths.Ammonia(self.time_scen, self.electricity, self.gas_scen, cac_mode)
                 
             # Methanol
             if 'meoh' in use:
-                self.end_uses[use] = paths.Methanol(self.time_scen, self.electricity.price_base, self.electricity.ems, self.dac)
+                self.end_uses[use] = paths.Methanol(self.time_scen, self.electricity, self.dac, self.gas_scen, cac_mode)
             
             # Industrial heating
             # if 'ht' in use:
-                # self.end_uses[use] = paths.Heating(self.time_scen)
+                # self.end_uses[use] = paths.Heating(self.time_scen, self.gas_scen, cac_mode)
                 
             # Electricity generation
             if 'pow' in use:
-                self.end_uses[use] = paths.Power(self.time_scen)
+                self.end_uses[use] = paths.Power(self.time_scen, self.gas_scen, cac_mode)
 
                         
         
@@ -517,15 +530,15 @@ class Scenario():
                     # Create a copy of distribution class for the specific pathway
                     pw_conv = copy.deepcopy(conv_cls)
                     # Simulate conversion system operation
-                    pw_conv.operation(self.electricity.flh, self.biogas) 
+                    pw_conv.operation(self.electricity, self.biogas)
                     # Calculate conversion cost
-                    pw_conv.economics(self.electricity.price, self.biogas.bg_price, self.electricity.bg_st_days, self.bg_st_capex_cost, self.bg_st_opex_fix, self.lifetime, self.discount, self.carbon)
+                    pw_conv.economics(self.biogas.bg_price, self.electricity.bg_st_days_base, self.biogas.bg_st_capex_cost, self.biogas.bg_st_opex_fix, self.lifetime, self.discount, self.carbon)
                     # Calculate conversion climate impact
                     pw_conv.emissions(self.electricity.ems, self.bg_ems, self.carbon)
                     # Create a copy of distribution class for the specific pathway
                     pw_dist = copy.deepcopy(dist_cls)
                     # Calculate distribution cost
-                    pw_dist.economics(pw_conv.gas_type, self.electricity.flh, self.biogas.bg_flh, pw_conv.gas_hr, pw_conv.gas_yr, self.electricity.price_base, self.lifetime, self.discount)
+                    pw_dist.economics(pw_conv.gas_type, pw_conv.mode, pw_conv.gas_hr, pw_conv.gas_yr, self.electricity.price_base, self.lifetime, self.discount)
                     # Calculate distribution climate impact
                     pw_dist.emissions()
                     # Create a copy of distribution class for the specific pathway

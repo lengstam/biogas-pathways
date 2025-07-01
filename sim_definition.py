@@ -24,10 +24,8 @@ How to use:
 
 """
 Comments:
-    - MP achieves clearly highest emission reduction, why?
-        - PROBABLY DUE TO MORE NEGATIVE EMISSIONS PER UNIT H2, DUE TO LOWER PRODUCTION
-        - GET SAME PROBLEM FOR HDR WHEN CONSUMING LESS FUEL IN FUTURE SCENARIO, AS IT LEADS TO LESS NEGATIVE EMISSIONS
-        - BASELINE IS LIKELY WRONG, NEED TO RELATE TO INTIAL AMOUNT OF BIOGAS SOMEHOW?
+    - WHY THE INTERNAL RANKING WITHIN THE SAME GAS DIFFER FOR DIFFERENT END-USES?
+        - Some of the OPEX is electricity? (and CAPEX, if included)
     - Should fossil-free transport fuels be assumed in the future?
     - Is CCS cost a possible reference cost?
     - Focus on energy carrier, not necessarily use, i.e. CH4 conversion to H2 at use site an option?
@@ -59,6 +57,13 @@ Comments:
     - Maybe operational flexibility should be part of the conversion pathway rather than a background scenario?
         - Would be a way of implementing it only for the relevant (electricity consuming) technologies
     - Should CAC also be related to amount of biogas somehow? Does it impact the actual value?
+    - Biogas storage could be double counted when included in economics funciton in reforming and pyrolysis, and for electrolysis in methanation!!!
+    - Power generation end-use issue with high costs and large emission reductions...
+    - Hydrogen/methane storage after conversion may be needed for flexible operation?
+        - If implemented, it should impact distribution, which is now based on higher hourly rates for flex systems
+        - Currently only biogas/biomethane storage before is assumed
+        - Also need to sort out BG storage for technologies where upgrading is not used before conversion (currently assuming a simple factor increase)
+    - Methanation flexibility: only electrolyzer or also methanation reactor (currently the latter)?
 """
 
 from itertools import product
@@ -69,22 +74,22 @@ import pandas as pd
 
 """ Defining technological pathways """
 # Methane conversion technologies
-    # Upgrading: amine scrubbing (upgr_as), membrane (upgr_me)
-    # Methanation: (meth) + biological (bio) or catalytic (cat) + biogas (bg) or direct air capture (dac) + electrolyzer type (pem) or (alk)
+    # Upgrading: (upgr) + amine scrubbing (as) or membrane (me) + baseload (base) or flexible operation (flex)
+    # Methanation: (meth) + biological (bio) or catalytic (cat) + biogas (bg) or direct air capture (dac) + electrolyzer type (pem) or (alk) + baseload (base) or flexible operation (flex)
 # Hydrogen conversion technologies
-    # Steam methane reforming: biogas (smr_gf_bg), biomethane (smr_gf_bm), biogas electrified (smr_el_bg), biomethane electrified (smr_el_bm)
-    # Methane pyrolysis: plasma (mp_pla)
-    # Electrolysis: proton-exchange membrane (elz_pem), alkaline (elz_alk)
+    # Steam methane reforming: (smr) + gas-fired (gf) or electrified (el) + biogas (bg) or biomethane (bm) + baseload (base) or flexible operation (flex)
+    # Methane pyrolysis: (mp) + plasma (pla) + baseload (base) or flexible operation (flex)
+    # Electrolysis: proton-exchange membrane (elz_pem), alkaline (elz_alk) + baseload (base) or flexible operation (flex)
 
 # Consider creating a separate list, and overall run, for the reference technologies?
 # Consider including operational flexibility as part of the conversion technologies instead of backgroud system!
-conversion = ['upgr_as','meth_bio_bg_pem','smr_gf_bg','smr_el_bm','mp_pla']
+conversion = ['upgr_as_base','meth_bio_bg_pem_base', 'meth_bio_bg_pem_flex','smr_gf_bg_base','smr_el_bm_base', 'smr_el_bm_flex','mp_pla_base', 'mp_pla_flex']
 
 # Distribution technologies (to be implemented as part of gas infrastructure scenarios)
     # Road: compressed gas (road_cmp), liquefied gas (road_liq)
     # Grid: existing grid (grid_ext), new grid (grid_new), refurbished grid (grid_ref) [should pressure vary?]
     
-distribution = ['road_liq','road_cmp','grid_new','grid_ref','grid_ext']
+distribution = ['road_liq','road_cmp','grid_ext']
 
 # End-uses (all not implemented)
     # Transport: heavy-duty road (hdr), maritime shipping (shp), maritime shipping methanol-based (meoh_shp)
@@ -97,7 +102,7 @@ end_use = ['hdr','stl','nh3','meoh','pow']
 # Biogas: small-scale (sml), large-scale (lrg)
 biogas = ['sml','lrg']
 # Gas: methane-based (ch4), hydrogen-based (h2), no grid (nan) methane as hydrogen carrier (ch4-h2; not implemented)
-gas = ['ch4','h2']
+gas = ['ch4','h2','nan']
 # Electricity: low intermittency (li), high intermittency (hi) (consider simply having higher and lower prices, if flexibility is put in pathways)
 el = ['li','hi']
 # Carbon: less developed low value (low), more developed high value (high)
@@ -119,7 +124,7 @@ opt_pw_nci = {} # Optimum based on NCI
 # Run simulation
 for name, scen in scenarios.items():
     # Analyze pathway performance in each scenario
-    scen.analysis()
+    scen.analysis(cac_mode='opex')
     # Save scenario descriptions
     opt_pw_cac[scen.describe()] = {}
     opt_pw_nci[scen.describe()] = {}
@@ -131,26 +136,31 @@ for name, scen in scenarios.items():
         min_cac = opt_pw_cac[scen.describe()].get(end_use) # Current minimum CAC
         if min_cac is None or cac < min_cac[1]:
             opt_pw_cac[scen.describe()][end_use] = (path, cac)
-        # NCI analysis 
-        nci = kpis.get('NCI') # Store NCI
-        min_nci = opt_pw_nci[scen.describe()].get(end_use) # Current minimum NCI
-        if min_nci is None or nci < min_nci[1]:
-            opt_pw_nci[scen.describe()][end_use] = (path, nci)
+        # NCI analysis (replace with other KPI)
+        # nci = kpis.get('NCI') # Store NCI
+        # min_nci = opt_pw_nci[scen.describe()].get(end_use) # Current minimum NCI
+        # if min_nci is None or nci < min_nci[1]:
+        #     opt_pw_nci[scen.describe()][end_use] = (path, nci)
             
 # Create dataframes per end-use
 results_cac = other.dict_to_df(opt_pw_cac, 'CAC')
-results_nci = other.dict_to_df(opt_pw_nci, 'NCI')    
+# results_nci = other.dict_to_df(opt_pw_nci, 'NCI')    
 
 """ Plotting """
 # Plot cost vs. emissions difference
-scen_plot = ['hgh'] # Define specific scenario parameters to highlight
-pw_plot = [] # Define specific pathways to highlight
+scen_plot = [] # Define specific scenario parameters to highlight
+pw_plot = ['upgr','stl'] # Define specific pathways to highlight
 plot.cost_ems(scenarios, scen_plot, pw_plot)
 
+# Carbon abatement cost comparison ()
+scen_plot = ['lrg','nan','li','low','lng','lt'] # Define specific scenario
+eu_plot = ['nh3'] # Define specific end-use
+plot.cac_comp(scenarios, scen_plot, eu_plot)
+
 # Plot cost breakdown for selected scenario/pathway
-scen_plot = ['lrg','ch4','li','hgh','lng','lt'] # Define scenario
-pw_plot = ['mp_pla','road_cmp','hdr'] # Define pathway [conversion, distribution, end-use]
-plot.breakdown(scenarios, scen_plot, pw_plot)
+scen_plot = ['lrg','h2','hi','hgh','lng','lt'] # Define scenario
+pw_plot = ['mp_pla_base','grid_ext','hdr'] # Define pathway [conversion, distribution, end-use]
+# plot.breakdown(scenarios, scen_plot, pw_plot)
 
 
 

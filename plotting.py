@@ -19,18 +19,47 @@ def cost_ems(scenarios, scen_plot, pw_plot):
         for pw in scenarios[scen].pathways:
             if all(x in scenarios[scen].full_scenario for x in scen_plot) and (scen_plot or pw_plot):
                 if all(x in pw for x in pw_plot) and (scen_plot or pw_plot):
-                    plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems_mwh, scenarios[scen].pathways[pw]['End-use'].d_cost_mwh, marker='o', color='red', markersize=7)
+                    plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems_bg, scenarios[scen].pathways[pw]['End-use'].d_cost_bg, marker='o', color='red', markersize=7)
             # Define gas
             if 'upgr' in pw or 'meth' in pw:
                 color = 'forestgreen'
             elif 'smr' in pw or 'mp' in pw:
                 color = 'steelblue'
             # Plot
-            plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems_mwh, scenarios[scen].pathways[pw]['End-use'].d_cost_mwh, marker='o', color=color, markersize=5)
-    plt.xlim(-1.5,0)
-    plt.ylim(-200,1000)
-    plt.xlabel('Emission reduction [kgCO2eq/MWh]')
-    plt.ylabel('Cost difference [€/MWh]')
+            plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems_bg, scenarios[scen].pathways[pw]['End-use'].d_cost_bg, marker='o', color=color, markersize=5)
+    plt.xlim(-1,0)
+    plt.ylim(-250,500)
+    plt.xlabel('Carbon abatement [tCO2eq/MWh biogas]')
+    plt.ylabel('Cost difference [€/MWh biogas]')
+    plt.show()
+    
+    
+def cac_comp(scenarios, scen_plot, eu_plot):
+    """
+    """
+    cac_data = []
+    cac_bg_data = []
+    label = []
+    colors = []
+    width = 0.6
+    fig, ax = plt.subplots()
+    plt.axhline(0, color='gray')
+    for scen in scenarios:
+        for pw in scenarios[scen].pathways:
+            if all(x in scenarios[scen].full_scenario for x in scen_plot):
+                if all(x in pw for x in eu_plot):
+                    label_name = pw.split('__')[0].split('_')[0] + '_' + pw.split('__')[0].split('_')[1] + '_' + pw.split('__')[0].split('_')[-1]
+                    label.append(label_name)
+                    if 'meth' in label_name or 'upgr' in label_name:
+                        colors.append('forestgreen')
+                    else:
+                        colors.append('steelblue')
+                    cac_data.append(scenarios[scen].pathways[pw]['End-use'].cac)
+                    cac_bg_data.append(scenarios[scen].pathways[pw]['End-use'].cac_bg)
+    ax.bar(label, cac_data, width=width, color=colors)
+    ax.plot(label, cac_bg_data, color='k', ls='', marker='o')
+    ax.set_ylim(-200,500)
+    ax.set_ylabel('Carbon abatement cost [€/tCO2eq]')
     plt.show()
     
     
@@ -81,6 +110,7 @@ def breakdown(scenarios, scen_plot, pw_plot):
                     ax.set_ylabel('LCOE [€/MWh]')
                     ax.set_xlabel(scen)
                     ax.legend()
+                    plt.show()
     
     
     
