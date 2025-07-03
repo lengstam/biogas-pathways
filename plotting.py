@@ -54,8 +54,8 @@ def cac_comp(scenarios, scen_plot, eu_plot):
                         colors.append('forestgreen')
                     else:
                         colors.append('steelblue')
-                    cac_data.append(scenarios[scen].pathways[pw]['End-use'].cac)
-                    cac_bg_data.append(scenarios[scen].pathways[pw]['End-use'].cac_bg)
+                    cac_data.append(scenarios[scen].pathways[pw]['CAC'])
+                    cac_bg_data.append(scenarios[scen].pathways[pw]['CAC per BG'])
     ax.bar(label, cac_data, width=width, color=colors)
     ax.plot(label, cac_bg_data, color='k', ls='', marker='o')
     ax.set_ylim(-200,500)

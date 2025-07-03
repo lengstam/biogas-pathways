@@ -18,6 +18,7 @@ class Upgrading():
     Description...
     """
     heat_price = 30 # [€/MWh]
+    heating_ems = 30 # [kgCO2eq/MWh]
     
     
     def __init__(self, tech, mode, time):
@@ -116,25 +117,20 @@ class Upgrading():
             self.el_price = elec.price_flex
             self.bg_st_days = elec.bg_st_days_flex
         self.biogas = biogas
-        self.bg_flh = biogas.bg_flh
-        self.bg_size = biogas.bg_size
-        self.bg_ch4_hr = biogas.bg_ch4_hr
-        self.bg_ch4_yr = biogas.bg_ch4_hr * biogas.bg_flh * 16 / 1000
-        self.bg_co2_hr = biogas.bg_co2_hr
         # Calculations
-        self.gas_hr = (self.bg_flh/self.flh) * self.bg_ch4_hr * 16 / 1000 # [kg/h]
+        self.gas_hr = (self.biogas.bg_flh/self.flh) * self.biogas.bg_ch4_hr * 16 / 1000 # [kg/h]
         self.gas_yr = self.gas_hr * self.flh # [kg/yr]
-        self.co2_cap_hr = (self.bg_flh/self.flh) * self.bg_co2_hr * self.co2_cap_rate * 44 / 1000 # [kg/h]
-        self.co2_ems_bio_hr = ((self.bg_flh/self.flh) * self.bg_co2_hr * 44 / 1000) - self.co2_cap_hr # [kg/h]
+        self.co2_cap_hr = (self.biogas.bg_flh/self.flh) * self.biogas.bg_co2_hr * self.co2_cap_rate * 44 / 1000 # [kg/h]
+        self.co2_ems_bio_hr = ((self.biogas.bg_flh/self.flh) * self.biogas.bg_co2_hr * 44 / 1000) - self.co2_cap_hr # [kg/h]
         self.co2_cap_yr = self.co2_cap_hr * self.flh # [kg/yr]
         self.co2_ems_bio_yr = self.co2_ems_bio_hr * self.flh # [kg/yr]
-        self.el_hr = self.bg_size * (self.bg_flh/self.flh) * self.el_dem # [kW]
+        self.el_hr = self.biogas.bg_size * (self.biogas.bg_flh/self.flh) * self.el_dem # [kW]
         self.el_yr = self.el_hr * self.flh # [kWh/yr]
-        self.heat_hr = self.bg_size * (self.bg_flh/self.flh) * self.heat_dem # [kW]
+        self.heat_hr = self.biogas.bg_size * (self.biogas.bg_flh/self.flh) * self.heat_dem # [kW]
         self.heat_yr = self.heat_hr * self.flh # [kWh/yr]
-        self.bg_eff = self.gas_yr / self.bg_ch4_yr
+        self.bg_eff = self.gas_yr / self.biogas.bg_ch4_yr
         
-    def economics(self, bg_price, bg_st_days, bg_st_capex_cost, bg_st_opex_fix, lifetime, discount, carbon):
+    def economics(self, lifetime, discount, carbon):
         """
         Calculating technology costs.
 
@@ -154,20 +150,21 @@ class Upgrading():
         None.
 
         """
+        self.carbon = carbon
         # Technology
-        self.capex = (self.bg_flh/self.flh) * self.capex_ref * self.capex_cost * ((self.bg_size/self.capex_ref)**self.sf) # [€]
+        self.capex = (self.biogas.bg_flh/self.flh) * self.capex_ref * self.capex_cost * ((self.biogas.bg_size/self.capex_ref)**self.sf) # [€]
         self.opex = self.capex * self.opex_fix / 100 # [€/yr]
         self.el_cost = self.el_yr * self.el_price / 1000 # [€/yr]
         self.heat_cost = self.heat_yr * self.heat_price / 1000 # [€/MWh]
         self.opex_tot = self.opex + self.el_cost + self.heat_cost # [€/yr]
         # Biogas
-        self.bg_cost = self.bg_ch4_yr * 13.9 * self.biogas.bg_price / 1000 # [€/yr]
+        self.bg_cost = self.biogas.bg_ch4_yr * 13.9 * self.biogas.price / 1000 # [€/yr]
         if self.mode == 'base': # Exception since class can be called from other conversion classes
             self.bg_st_capex = 0 
             self.bg_st_opex = 0 
         else:
-            self.bg_st_capex = bg_st_capex_cost * self.bg_st_days * 24 * self.bg_ch4_hr * 16 / 1000000 # [€] Biogas storage CAPEX
-            self.bg_st_opex = self.bg_st_capex * bg_st_opex_fix / 100 # [€/yr]
+            self.bg_st_capex = self.biogas.bg_st_capex_cost * self.bg_st_days * 24 * self.biogas.bg_ch4_hr * 16 / 1000000 # [€] Biogas storage CAPEX
+            self.bg_st_opex = self.bg_st_capex * self.biogas.bg_st_opex_fix / 100 # [€/yr]
         # Carbon
         self.cdr_cost = carbon.co2_cdr_cost * self.co2_cap_yr / 1000 # [€/yr]
         self.cdr_inc = carbon.co2_value * self.co2_cap_yr * (1-carbon.co2_chain_leakage) / 1000 # [€/yr]
@@ -183,15 +180,13 @@ class Upgrading():
         self.lcoe_cdr = kpi.lcoe(energy=self.gas_yr*13.9/1000, capex=0, opex=self.cdr_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
         self.lcoe_cdr_neg = kpi.lcoe(energy=self.gas_yr*13.9/1000, capex=0, opex=0, income=self.cdr_inc, lt=lifetime, dr=discount/100) # [€/MWh]
         
-    def emissions(self, el_ems, bg_ems, carbon):
+    def emissions(self, el_ems, carbon):
         """
         Calculates operational emissions and negative and/or avoided emissions.
 
         Parameters
         ----------
         el_ems : TYPE
-            DESCRIPTION.
-        bg_ems : TYPE
             DESCRIPTION.
         carbon : TYPE
             DESCRIPTION.
@@ -201,7 +196,8 @@ class Upgrading():
         None.
 
         """
-        self.prod_ems_tot = (self.bg_ch4_yr * bg_ems / 1000) + (self.el_yr * el_ems / 1000) + (carbon.co2_ems*self.co2_cap_yr) # [kgCO2eq/yr]
+        self.heat_ems = self.heat_yr * self.heating_ems / 1000 # [kgCO2eq/yr]
+        self.prod_ems_tot = (self.biogas.bg_ch4_yr * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) + self.heat_ems + (carbon.co2_ems*self.co2_cap_yr) # [kgCO2eq/yr]
         self.prod_nci_tot = self.prod_ems_tot - ((1-carbon.co2_chain_leakage)*self.co2_cap_yr) # [kgCO2eq/yr]
         self.cdr_bio_ems_tot = self.co2_cap_yr * carbon.co2_chain_leakage # [kgCO2eq/yr]
         self.prod_ems = self.prod_ems_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
@@ -245,6 +241,9 @@ class Methanation():
                 self.opex_fix = 3 # [% of CAPEX]
                 self.el_dem = 0.5 # [kWh/Nm3CH4]
                 self.heat_dem = 0 # [kWh/Nm3CH4]
+                if mode == 'alt': # Assuming large-scale production
+                    self.capex_cost = 650 # [€/kWel]
+                    self.sf = 1
             elif time == 'lt':
                 self.eff = 0.99 # [CO2 conversion]
                 self.capex_cost = 500 # [€/kWth]
@@ -253,6 +252,9 @@ class Methanation():
                 self.opex_fix = 3 # [% of CAPEX]
                 self.el_dem = 0.5 # [kWh/Nm3CH4]
                 self.heat_dem = 0 # [kWh/Nm3CH4]
+                if mode == 'alt': # Assuming large-scale production
+                    self.capex_cost = 400 # [€/kWel]
+                    self.sf = 1
         elif tech == 'cat':
             if time == 'st':
                 self.eff = 0.99 # [CO2 conversion]
@@ -262,6 +264,9 @@ class Methanation():
                 self.opex_fix = 4 # [% of CAPEX]
                 self.el_dem = 0.2 # [kWh/Nm3CH4]
                 self.heat_dem = 0.5 # [kWh/Nm3CH4]
+                if mode == 'alt': # Assuming large-scale production
+                    self.capex_cost = 450 # [€/kWel]
+                    self.sf = 1
             elif time == 'lt':
                 self.eff = 0.99 # [CO2 conversion]
                 self.capex_cost = 400 # [€/kWth]
@@ -270,6 +275,9 @@ class Methanation():
                 self.opex_fix = 4 # [% of CAPEX]
                 self.el_dem = 0.2 # [kWh/Nm3CH4]
                 self.heat_dem = 0.5 # [kWh/Nm3CH4]
+                if mode == 'alt': # Assuming large-scale production
+                    self.capex_cost = 300 # [€/kWel]
+                    self.sf = 1
         else:
             print(f"{tech} is not a valid methanation technology.")
             return
@@ -318,27 +326,27 @@ class Methanation():
             self.flh = elec.flh_flex
             self.el_price = elec.price_flex
             self.bg_st_days = elec.bg_st_days_flex
-        self.bg_flh = biogas.bg_flh
-        self.bg_size = biogas.bg_size
-        self.bg_ch4_hr = biogas.bg_ch4_hr
-        self.bg_ch4_yr = biogas.bg_ch4_hr * biogas.bg_flh * 16 / 1000
-        self.bg_co2_hr = biogas.bg_co2_hr
+        elif self.mode == 'alt':
+            self.flh = biogas.bg_flh
+            self.el_price = elec.price_base
+            self.bg_st_days = elec.bg_st_days_base
+        self.biogas = biogas
         # Calculations
-        self.ch4_meth_hr = (self.bg_flh/self.flh) * self.bg_co2_hr * self.eff * 16 / 1000 # [kg/h]
+        self.ch4_meth_hr = (self.biogas.bg_flh/self.flh) * self.biogas.bg_co2_hr * self.eff * 16 / 1000 # [kg/h]
         self.ch4_meth_yr = self.ch4_meth_hr * self.flh # [kg/yr]
-        self.gas_hr = self.ch4_meth_hr + ((self.bg_flh/self.flh)* self.bg_ch4_hr * 16 / 1000) # [kg/h]
+        self.gas_hr = self.ch4_meth_hr + ((self.biogas.bg_flh/self.flh)* self.biogas.bg_ch4_hr * 16 / 1000) # [kg/h]
         self.gas_yr = self.gas_hr * self.flh # [kg/yr]
         self.reac_el_hr = self.el_dem * self.ch4_meth_hr * 1000 / 16 * 0.0224 # [kW]
         self.reac_el_yr = self.reac_el_hr * self.flh # [kWh/yr]
         # Electrolyzer operation
-        biogas.meth_eff = self.eff
+        self.biogas.meth_eff = self.eff
         self.elz.operation(elec, biogas)
         # Sum
         self.el_hr = self.elz.el_hr + self.reac_el_hr # [kW]
         self.el_yr = self.elz.el_yr + self.reac_el_yr # [kW]
-        self.bg_eff = self.gas_yr / self.bg_ch4_yr
+        self.bg_eff = self.gas_yr / self.biogas.bg_ch4_yr
            
-    def economics(self, bg_price, bg_st_days, bg_st_capex_cost, bg_st_opex_fix, lifetime, discount, carbon):
+    def economics(self, lifetime, discount, carbon):
         """
         Calculating technology costs.
 
@@ -364,11 +372,11 @@ class Methanation():
         self.reac_el_cost = self.reac_el_yr * self.el_price / 1000 # [€/yr]
         self.reac_opex_tot = self.reac_opex + self.reac_el_cost # [€/yr]
         # Electrolyzer
-        self.elz.economics(bg_price, self.bg_st_days, bg_st_capex_cost, bg_st_opex_fix, lifetime, discount, carbon)
+        self.elz.economics(lifetime, discount, carbon)
         # Biogas
-        self.bg_cost = self.bg_ch4_yr * 13.9 * bg_price / 1000 # [€/yr]
-        self.bg_st_capex = bg_st_capex_cost * self.bg_st_days * 24 * (self.bg_ch4_hr*16/0.63) / 1000000 # [€] Biogas storage CAPEX
-        self.bg_st_opex = self.bg_st_capex * bg_st_opex_fix / 100 # [€/yr]
+        self.bg_cost = self.biogas.bg_ch4_yr * 13.9 * self.biogas.price / 1000 # [€/yr]
+        self.bg_st_capex = self.biogas.bg_st_capex_cost * self.bg_st_days * 24 * (self.biogas.bg_ch4_hr*16/0.63) / 1000000 # [€] Biogas storage CAPEX
+        self.bg_st_opex = self.bg_st_capex * self.biogas.bg_st_opex_fix / 100 # [€/yr]
         # LCOE
         self.prod_lcoe = kpi.lcoe(energy=self.gas_yr*13.9/1000, capex=self.reac_capex+self.bg_st_capex+self.elz.capex, opex=self.reac_opex_tot+self.bg_cost+self.bg_st_opex+self.elz.opex_tot, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
         self.prod_lcom = kpi.lcoe(energy=self.gas_yr, capex=self.reac_capex+self.bg_st_capex+self.elz.capex, opex=self.reac_opex_tot+self.bg_cost+self.bg_st_opex+self.elz.opex_tot, income=0, lt=lifetime, dr=discount/100) # [€/kgCH4]
@@ -379,15 +387,13 @@ class Methanation():
         self.lcoe_cdr = kpi.lcoe(energy=self.gas_yr*13.9/1000, capex=0, opex=0, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
         self.lcoe_cdr_neg = kpi.lcoe(energy=self.gas_yr*13.9/1000, capex=0, opex=0, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
         
-    def emissions(self, el_ems, bg_ems, carbon):
+    def emissions(self, el_ems, carbon):
         """
         Calculates operational emissions and negative and/or avoided emissions.
 
         Parameters
         ----------
         el_ems : TYPE
-            DESCRIPTION.
-        bg_ems : TYPE
             DESCRIPTION.
         carbon : TYPE
             DESCRIPTION.
@@ -397,7 +403,7 @@ class Methanation():
         None.
 
         """
-        self.prod_ems_tot = (self.bg_ch4_yr * bg_ems / 1000) + (self.el_yr * el_ems / 1000) # [kgCO2eq/yr]
+        self.prod_ems_tot = (self.biogas.bg_ch4_yr * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) # [kgCO2eq/yr]
         self.prod_nci_tot = self.prod_ems_tot # [kgCO2eq/yr]
         self.cdr_bio_ems_tot = 0 # [kgCO2eq/yr]
         self.prod_ems = self.prod_ems_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
@@ -435,12 +441,18 @@ class Electrolysis():
                 self.capex_ref = 5000 # [kW]
                 self.sf = 0.8
                 self.opex_fix = 3 # [% of CAPEX]
+                if mode == 'alt': # Assuming large-scale production
+                    self.capex_cost = 800 # [€/kWel]
+                    self.sf = 1
             elif time == 'lt':
                 self.eff = 0.65 # [LHV]
-                self.capex_cost = 500 # [€/kWel]
+                self.capex_cost = 600 # [€/kWel]
                 self.capex_ref = 5000 # [kW]
                 self.sf = 0.8
                 self.opex_fix = 3 # [% of CAPEX]
+                if mode == 'alt': # Assuming large-scale production
+                    self.capex_cost = 350 # [€/kWel]
+                    self.sf = 1
         elif tech == 'alk':
             if time == 'st':
                 self.eff = 0.60 # [LHV]
@@ -448,15 +460,22 @@ class Electrolysis():
                 self.capex_ref = 5000 # [kW]
                 self.sf = 0.8
                 self.opex_fix = 3 # [% of CAPEX]
+                if mode == 'alt': # Assuming large-scale production
+                    self.capex_cost = 700 # [€/kWel]
+                    self.sf = 1
             elif time == 'lt':
                 self.eff = 0.60 # [LHV]
-                self.capex_cost = 400 # [€/kWel]
+                self.capex_cost = 500 # [€/kWel]
                 self.capex_ref = 5000 # [kW]
                 self.sf = 0.8
                 self.opex_fix = 3 # [% of CAPEX]
+                if mode == 'alt': # Assuming large-scale production
+                    self.capex_cost = 300 # [€/kWel]
+                    self.sf = 1
         else:
             print(f"{tech} is not a valid electrolyzer technology.")
             return
+        
         
     def operation(self, elec, biogas):
         """
@@ -489,21 +508,22 @@ class Electrolysis():
             self.flh = elec.flh_flex
             self.el_price = elec.price_flex
             self.bg_st_days = elec.bg_st_days_flex
-        self.bg_flh = biogas.bg_flh
-        self.bg_size = biogas.bg_size
-        self.bg_ch4_hr = biogas.bg_ch4_hr
-        if biogas.meth_eff is float or int:
+        elif self.mode == 'alt': # Assuming baseload operation for now
+            self.flh = biogas.bg_flh
+            self.el_price = elec.price_base
+            self.bg_st_days = elec.bg_st_days_base
+        if hasattr(self, 'meth_eff'):
             self.bg_co2_hr = biogas.bg_co2_hr * biogas.meth_eff
         else:
             self.bg_co2_hr = biogas.bg_co2_hr
         # Calculations
-        self.gas_hr = (self.bg_flh/self.flh) * self.bg_co2_hr * 4 * 2 / 1000 # [kg/h]
+        self.gas_hr = (biogas.bg_flh/self.flh) * self.bg_co2_hr * 4 * 2 / 1000 # [kg/h]
         self.gas_yr = self.gas_hr * self.flh # [kg/yr]
         self.el_hr = self.gas_hr * 33.3 / self.eff # [kW]
         self.el_yr = self.el_hr * self.flh # [kWh/yr]
         self.bg_eff = 1 # Not viable for electrolysis
         
-    def economics(self, bg_price, h2_st_days, h2_st_capex_cost, h2_st_opex_fix, lifetime, discount, carbon):
+    def economics(self, lifetime, discount, carbon):
         """
         Calculating technology costs.
 
@@ -529,6 +549,7 @@ class Electrolysis():
         self.opex_tot = self.opex + self.el_cost # [€/yr]
         # H2 storage?
         self.h2_st_capex = 0 # [€] Biogas storage CAPEX
+        h2_st_opex_fix = 0
         self.h2_st_opex = self.h2_st_capex * h2_st_opex_fix / 100 # [€/yr]
         # LCOE
         self.prod_lcoe = kpi.lcoe(energy=self.gas_yr*33.3/1000, capex=self.capex+self.h2_st_capex, opex=self.opex_tot+self.h2_st_opex, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
@@ -540,15 +561,13 @@ class Electrolysis():
         self.lcoe_cdr = kpi.lcoe(energy=self.gas_yr*33.3/1000, capex=0, opex=0, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
         self.lcoe_cdr_neg = kpi.lcoe(energy=self.gas_yr*33.3/1000, capex=0, opex=0, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
         
-    def emissions(self, el_ems, bg_ems, carbon):
+    def emissions(self, el_ems, carbon):
         """
         Calculates operational emissions and negative and/or avoided emissions.
 
         Parameters
         ----------
         el_ems : TYPE
-            DESCRIPTION.
-        bg_ems : TYPE
             DESCRIPTION.
         carbon : TYPE
             DESCRIPTION.
@@ -712,22 +731,18 @@ class Reforming():
             self.flh = elec.flh_flex
             self.el_price = elec.price_flex
             self.bg_st_days = elec.bg_st_days_flex
-        self.bg_flh = biogas.bg_flh
-        self.bg_size = biogas.bg_size
-        self.bg_ch4_hr = biogas.bg_ch4_hr
-        self.bg_ch4_yr = biogas.bg_ch4_hr * biogas.bg_flh * 16 / 1000
-        self.bg_co2_hr = biogas.bg_co2_hr
+        self.biogas = biogas
         # Calculations
         if self.gas == 'bm':
             self.upgr.operation(elec, biogas) # Biogas upgrading
-            self.ref_co2_cap_hr = (self.bg_flh/self.flh) * self.co2_cap_rate * (self.bg_ch4_hr) * 44 / 1000 # [kgCO2/h]
+            self.ref_co2_cap_hr = (self.biogas.bg_flh/self.flh) * self.co2_cap_rate * (self.biogas.bg_ch4_hr) * 44 / 1000 # [kgCO2/h]
             self.co2_cap_hr = self.ref_co2_cap_hr + self.upgr.co2_cap_hr # [kgCO2/yr]
         elif self.gas == 'bg':
-            self.ref_co2_cap_hr = (self.bg_flh/self.flh) * self.co2_cap_rate * (self.bg_co2_hr + self.bg_ch4_hr) * 44 / 1000 # [kgCO2/h]
+            self.ref_co2_cap_hr = (self.biogas.bg_flh/self.flh) * self.co2_cap_rate * (self.biogas.bg_co2_hr + self.biogas.bg_ch4_hr) * 44 / 1000 # [kgCO2/h]
             self.co2_cap_hr = self.ref_co2_cap_hr # [kgCO2/h]
-        self.gas_hr = (self.bg_flh/self.flh) * self.bg_ch4_hr * 16 * self.h2_yield / 1000 # [kgH2/h]
+        self.gas_hr = (self.biogas.bg_flh/self.flh) * self.biogas.bg_ch4_hr * 16 * self.h2_yield / 1000 # [kgH2/h]
         self.gas_yr = self.gas_hr * self.flh # [kgH2/yr]
-        self.co2_ems_bio_hr = ((self.bg_flh/self.flh) * (self.bg_co2_hr+self.bg_ch4_hr) * 44 / 1000) - self.co2_cap_hr # [kgCO2/h]
+        self.co2_ems_bio_hr = ((self.biogas.bg_flh/self.flh) * (self.biogas.bg_co2_hr+self.biogas.bg_ch4_hr) * 44 / 1000) - self.co2_cap_hr # [kgCO2/h]
         self.co2_cap_yr = self.co2_cap_hr * self.flh # [kgCO2/yr]
         self.co2_ems_bio_yr = self.co2_ems_bio_hr * self.flh # [kgCO2/yr]
         self.ref_el_hr = self.gas_hr * self.el_dem # [kW]
@@ -738,10 +753,10 @@ class Reforming():
         elif self.gas == 'bg':
             self.el_hr = self.ref_el_hr # [kW]
             self.el_yr = self.ref_el_yr # [kWh/yr]
-        self.bg_eff = (self.gas_yr*33.3) / (self.bg_ch4_yr*13.9)
+        self.bg_eff = (self.gas_yr*33.3) / (self.biogas.bg_ch4_yr*13.9)
             
             
-    def economics(self, bg_price, bg_st_days, bg_st_capex_cost, bg_st_opex_fix, lifetime, discount, carbon):
+    def economics(self, lifetime, discount, carbon):
         """
         Calculating technology costs.
 
@@ -761,25 +776,28 @@ class Reforming():
         None.
 
         """
+        self.carbon = carbon
         # Technology
         self.capex = self.capex_ref * self.capex_cost * ((self.gas_hr/self.capex_ref)**self.sf) # [€]
         self.opex = self.capex * self.opex_fix / 100 # [€/yr]
         self.el_cost = self.el_yr * self.el_price / 1000 # [€/yr]
-        self.opex_tot = self.opex + self.el_cost # [€/yr]
         # Biogas
-        self.bg_cost = self.bg_ch4_yr * 13.9 * bg_price / 1000 # [€/yr]
+        self.bg_cost = self.biogas.bg_ch4_yr * 13.9 * self.biogas.price / 1000 # [€/yr]
         # Upgrading (only if included!) and biogas/biomethane storage
         if self.gas == 'bm':
-            self.upgr.economics(bg_price, self.bg_st_days, bg_st_capex_cost, bg_st_opex_fix, lifetime, discount, carbon)
+            self.upgr.economics(lifetime, discount, carbon)
             upgr_capex = self.upgr.capex
             upgr_opex = self.upgr.opex_tot
-            self.bg_st_capex = bg_st_capex_cost * self.bg_st_days * 24 * self.bg_ch4_hr * 16 / 1000000 # [€] Biomethane storage CAPEX
-            self.bg_st_opex = self.bg_st_capex * bg_st_opex_fix / 100 # [€/yr]
+            self.bg_st_capex = self.biogas.bg_st_capex_cost * self.bg_st_days * 24 * self.biogas.bg_ch4_hr * 16 / 1000000 # [€] Biomethane storage CAPEX
+            self.bg_st_opex = self.bg_st_capex * self.biogas.bg_st_opex_fix / 100 # [€/yr]
+            self.heat_cost = self.upgr.heat_cost # [€/yr]
+            self.opex_tot = self.opex + self.el_cost + self.heat_cost # [€/yr]
         elif self.gas == 'bg':
             upgr_capex = 0
             upgr_opex = 0
-            self.bg_st_capex = bg_st_capex_cost * self.bg_st_days * 24 * ((self.bg_ch4_hr*16)/0.63) / 1000000 # [€] Biogas storage CAPEX
-            self.bg_st_opex = self.bg_st_capex * bg_st_opex_fix / 100 # [€/yr]
+            self.bg_st_capex = self.biogas.bg_st_capex_cost * self.bg_st_days * 24 * ((self.biogas.bg_ch4_hr*16)/0.63) / 1000000 # [€] Biogas storage CAPEX
+            self.bg_st_opex = self.bg_st_capex * self.biogas.bg_st_opex_fix / 100 # [€/yr]
+            self.opex_tot = self.opex + self.el_cost # [€/yr]
         # Carbon
         self.cdr_cost = carbon.co2_cdr_cost * self.co2_cap_yr / 1000 # [€/yr]
         self.cdr_inc = carbon.co2_value * self.co2_cap_yr * (1-carbon.co2_chain_leakage) / 1000 # [€/yr]
@@ -795,15 +813,13 @@ class Reforming():
         self.lcoe_cdr = kpi.lcoe(energy=self.gas_yr*33.3/1000, capex=0, opex=self.cdr_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
         self.lcoe_cdr_neg = kpi.lcoe(energy=self.gas_yr*33.3/1000, capex=0, opex=0, income=self.cdr_inc, lt=lifetime, dr=discount/100) # [€/MWh]
         
-    def emissions(self, el_ems, bg_ems, carbon):
+    def emissions(self, el_ems, carbon):
         """
         Calculates operational emissions and negative and/or avoided emissions.
 
         Parameters
         ----------
         el_ems : TYPE
-            DESCRIPTION.
-        bg_ems : TYPE
             DESCRIPTION.
         carbon : TYPE
             DESCRIPTION.
@@ -813,7 +829,12 @@ class Reforming():
         None.
 
         """
-        self.prod_ems_tot = (self.bg_ch4_yr * bg_ems / 1000) + (self.el_yr * el_ems / 1000) + (carbon.co2_ems*self.co2_cap_yr) # [kgCO2eq/yr]
+        if self.gas == 'bm':
+            self.upgr.emissions(el_ems, carbon)
+            self.heat_ems = self.upgr.heat_ems
+            self.prod_ems_tot = (self.biogas.bg_ch4_yr * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) + self.heat_ems + (carbon.co2_ems*self.co2_cap_yr) # [kgCO2eq/yr]
+        elif self.gas == 'bg':
+            self.prod_ems_tot = (self.biogas.bg_ch4_yr * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) + (carbon.co2_ems*self.co2_cap_yr) # [kgCO2eq/yr]
         self.prod_nci_tot = self.prod_ems_tot - ((1-carbon.co2_chain_leakage)*self.co2_cap_yr) # [kgCO2eq/yr]
         self.cdr_bio_ems_tot = self.co2_cap_yr * carbon.co2_chain_leakage # [kgCO2eq/yr]
         self.prod_ems = self.prod_ems_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
@@ -899,16 +920,12 @@ class Pyrolysis():
             self.flh = elec.flh_flex
             self.el_price = elec.price_flex
             self.bg_st_days = elec.bg_st_days_flex
-        self.bg_flh = biogas.bg_flh
-        self.bg_size = biogas.bg_size
-        self.bg_ch4_hr = biogas.bg_ch4_hr
-        self.bg_ch4_yr = biogas.bg_ch4_hr * biogas.bg_flh * 16 / 1000
-        self.bg_co2_hr = biogas.bg_co2_hr
+        self.biogas = biogas
         # Calculations
         # Biogas upgrading
         self.upgr.operation(elec, biogas)
         # Pyrolysis
-        self.gas_hr = (self.bg_flh/self.flh) * self.bg_ch4_hr * 16 * self.h2_yield / 1000 # [kgH2/h]
+        self.gas_hr = (self.biogas.bg_flh/self.flh) * self.biogas.bg_ch4_hr * 16 * self.h2_yield / 1000 # [kgH2/h]
         self.gas_yr = self.gas_hr * self.flh # [kgH2/yr]
         self.mpc_hr = self.mpc_yield * self.gas_hr # [kgCO2/hr]
         self.mpc_yr = self.mpc_hr * self.flh # [kgCO2/yr]
@@ -916,9 +933,9 @@ class Pyrolysis():
         self.mp_el_yr = self.mp_el_hr * self.flh # [kWh/yr]
         self.el_hr = self.mp_el_hr + self.upgr.el_hr # [kW]
         self.el_yr = self.mp_el_yr + self.upgr.el_yr # [kWh/yr]
-        self.bg_eff = (self.gas_yr*33.3) / (self.bg_ch4_yr*13.9)
+        self.bg_eff = (self.gas_yr*33.3) / (self.biogas.bg_ch4_yr*13.9)
         
-    def economics(self, bg_price, bg_st_days, bg_st_capex_cost, bg_st_opex_fix, lifetime, discount, carbon):
+    def economics(self, lifetime, discount, carbon):
         """
         Calculating technology costs.
 
@@ -942,13 +959,14 @@ class Pyrolysis():
         self.capex = self.capex_ref * self.capex_cost * ((self.gas_hr/self.capex_ref)**self.sf) # [€]
         self.opex = self.capex * self.opex_fix / 100 # [€/yr]
         self.el_cost = self.el_yr * self.el_price / 1000 # [€/yr]
-        self.opex_tot = self.opex + self.el_cost # [€/yr]
         # Biogas (biomethane storage since assuming continuous upgrading)
-        self.bg_cost = self.bg_ch4_yr * 13.9 * bg_price / 1000 # [€/yr]
-        self.bg_st_capex = bg_st_capex_cost * self.bg_st_days * 24 * self.bg_ch4_hr * 16 / 1000000 # [€] Biogas storage CAPEX
-        self.bg_st_opex = self.bg_st_capex * bg_st_opex_fix / 100 # [€/yr]
+        self.bg_cost = self.biogas.bg_ch4_yr * 13.9 * self.biogas.price / 1000 # [€/yr]
+        self.bg_st_capex = self.biogas.bg_st_capex_cost * self.bg_st_days * 24 * self.biogas.bg_ch4_hr * 16 / 1000000 # [€] Biogas storage CAPEX
+        self.bg_st_opex = self.bg_st_capex * self.biogas.bg_st_opex_fix / 100 # [€/yr]
         # Upgrading
-        self.upgr.economics(bg_price, self.bg_st_days, bg_st_capex_cost, bg_st_opex_fix, lifetime, discount, carbon) # IS BIOGAS STORAGE DOUBLE COUNTED?
+        self.upgr.economics(lifetime, discount, carbon) # IS BIOGAS STORAGE DOUBLE COUNTED? Not anymore I think...
+        self.heat_cost = self.upgr.heat_cost # [€/yr]
+        self.opex_tot = self.opex + self.el_cost + self.heat_cost # [€/yr]
         # Carbon
         self.cdr_cost_co2 = carbon.co2_cdr_cost * self.upgr.co2_cap_yr / 1000 # [€/yr]
         self.cdr_inc_co2 = carbon.co2_value * self.upgr.co2_cap_yr * (1-carbon.co2_chain_leakage) / 1000 # [€/yr]
@@ -966,15 +984,13 @@ class Pyrolysis():
         self.lcoe_cdr = kpi.lcoe(energy=self.gas_yr*33.3/1000, capex=0, opex=self.cdr_cost_co2+self.cdr_cost_mpc, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
         self.lcoe_cdr_neg = kpi.lcoe(energy=self.gas_yr*33.3/1000, capex=0, opex=0, income=self.cdr_inc_co2+self.cdr_inc_mpc, lt=lifetime, dr=discount/100) # [€/MWh]
         
-    def emissions(self, el_ems, bg_ems, carbon):
+    def emissions(self, el_ems, carbon):
         """
         Calculates operational emissions and negative and/or avoided emissions.
 
         Parameters
         ----------
         el_ems : TYPE
-            DESCRIPTION.
-        bg_ems : TYPE
             DESCRIPTION.
         carbon : TYPE
             DESCRIPTION.
@@ -984,7 +1000,9 @@ class Pyrolysis():
         None.
 
         """
-        self.prod_ems_tot = ((self.bg_ch4_yr * bg_ems / 1000) + (self.el_yr * el_ems / 1000) + (carbon.co2_ems*self.upgr.co2_cap_yr) + (carbon.mpc_ems*self.mpc_yr)) # [kgCO2eq/yr]
+        self.upgr.emissions(el_ems, carbon)
+        self.heat_ems = self.upgr.heat_ems
+        self.prod_ems_tot = ((self.biogas.bg_ch4_yr * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) + self.heat_ems + (carbon.co2_ems*self.upgr.co2_cap_yr) + (carbon.mpc_ems*self.mpc_yr)) # [kgCO2eq/yr]
         self.prod_nci_tot = (self.prod_ems_tot - ((1-carbon.co2_chain_leakage)*self.upgr.co2_cap_yr) - ((1-carbon.mpc_chain_leakage)*self.mpc_yr*44/12)) # [kgCO2eq/yr]
         self.cdr_bio_ems_tot = (self.upgr.co2_cap_yr*carbon.co2_chain_leakage) + (self.mpc_yr*carbon.mpc_chain_leakage*44/12) # [kgCO2eq/yr]
         self.prod_ems = self.prod_ems_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
@@ -1519,11 +1537,12 @@ class Trucks():
         - Martin et al. (two papers) could be really good for this
     
     """  
+    diesel_ems = 2.7 # [kgCO2eq/l]
     diesel_lhv = 10 # [kWh/l]
     h2_lhv = 33.3 # [kWh/kgH2]
     ch4_lhv = 13.9 # [kWh/kgCH4]
     
-    def __init__(self, time, diesel_ems, gas_scen, cac_mode):
+    def __init__(self, time, gas_scen, elec, cac_mode):
         """
         Creating instance of heavy-duty road transport end-use class.
         
@@ -1544,7 +1563,7 @@ class Trucks():
         # General parameters
         self.gas_scen = gas_scen
         self.cac_mode = cac_mode
-        self.diesel_ems = diesel_ems # [kgCO2eq/l]
+        self.elec = elec
         # Basic truck and RS parameters
         self.truck_lifetime = 10 # [years]
         self.truck_distance = 75000 # [km/yr]
@@ -1557,61 +1576,77 @@ class Trucks():
             self.diesel_price = 1 # [€/l]
             self.ch4_cons = 350 # [kWh/100km]
             self.h2_cons = 300 # [kWh/100km]
+            self.el_cons = 135 # [kWh/100km]
             # Truck
             self.ice_truck_capex = 120000 # [€]
             self.ch4_truck_capex = 180000 # [€]
             self.h2_truck_capex = 370000 # [€]
+            self.bev_truck_capex = 350000 # [€]
             self.ice_truck_opex = 2.5 # [%]
             self.ch4_truck_opex = 2.5 # [%]
             self.h2_truck_opex = 1.5 # [%]
-            # HRS
+            self.bev_truck_opex = 1.5 # [%]
+            # Refuelling station
             self.frs_capex = 2000000 # [€]
             self.mrs_capex = 4000000 # [€]
             self.hrs_capex = 6000000 # [€]
+            self.chrg_capex = 3000000 # [€]
             self.frs_opex = 1.5 # [%]
             self.mrs_opex = 3 # [%]
             self.hrs_opex = 3 # [%]
+            self.chrg_opex = 1.5 # [%]
             self.frs_uf = 1 
             self.mrs_uf = 0.8
             self.hrs_uf = 0.6
-            self.frs_el = 0 # [kWh/kgH2]
-            self.mrs_el = 2 # [kWh/kgH2]
+            self.chrg_uf = 0.8
+            self.frs_el = 0 # [kWh/l]
+            self.mrs_el = 2 # [kWh/kgCH4]
             self.hrs_el = 5 # [kWh/kgH2]
+            self.chrg_el = 0 # [kWh/kWhel]
         elif time == 'lt':
             # Fuel
             self.diesel_cons = 30 # [l/100km]
             self.diesel_price = 1 # [€/l]
             self.ch4_cons = 320 # [kWh/100km]
             self.h2_cons = 240 # [kWh/100km]
+            self.el_cons = 120 # [kWh/100km]
             # Truck
             self.ice_truck_capex = 130000 # [€]
             self.ch4_truck_capex = 150000 # [€]
             self.h2_truck_capex = 150000 # [€]
+            self.bev_truck_capex = 180000 # [€]
             self.ice_truck_opex = 2.5 # [%]
             self.ch4_truck_opex = 2.5 # [%]
             self.h2_truck_opex = 1.5 # [%]
-            # HRS
+            self.bev_truck_opex = 1.5 # [%]
+            # Refuelling station
             self.frs_capex = 2000000 # [€]
             self.mrs_capex = 2500000 # [€]
             self.hrs_capex = 3000000 # [€]
+            self.chrg_capex = 2000000 # [€]
             self.frs_opex = 1.5 # [%]
             self.mrs_opex = 3 # [%]
             self.hrs_opex = 3 # [%]
+            self.chrg_opex = 1.5 # [%]
             self.frs_uf = 1 
             self.mrs_uf = 1
             self.hrs_uf = 1
+            self.chrg_uf = 1
             self.frs_el = 0 # [kWh/kgH2]
             self.mrs_el = 2 # [kWh/kgH2]
             self.hrs_el = 4 # [kWh/kgH2]
+            self.chrg_el = 0 # [kWh/kWhel]
         
         # Changes based on cac_mode and/or gas infrastructure
-        if cac_mode == 'opex': # Set all CAPEX to zero
-            self.ice_truck_capex = 0 # [€]
-            self.ch4_truck_capex = 0 # [€]
-            self.h2_truck_capex = 0 # [€]
+        if cac_mode == 'opex': # Set all CAPEX to zero (should trucks still be included?)
+            # self.ice_truck_capex = 0 # [€]
+            # self.ch4_truck_capex = 0 # [€]
+            # self.h2_truck_capex = 0 # [€]
+            # self.bev_truck_capex = 0 # [€]
             self.frs_capex = 0 # [€]
             self.mrs_capex = 0 # [€]
             self.hrs_capex = 0 # [€]
+            self.chrg_capex = 0 # [€]
         # elif cac_mode == 'capex' and gas_scen == 'ch4': # Assuming fossil and methane infrastructure exists
         #     self.ice_truck_capex = 0 # [€]
         #     self.ch4_truck_capex = 0 # [€]
@@ -1649,8 +1684,9 @@ class Trucks():
             Carbon abatement cost [€/tCO2eq]
         
         """
+        self.gas_type = gas_type
         # Reference (diesel)
-        # RS
+        # Refuelling station
         self.frs_opex_cost = self.frs_capex * self.frs_opex / 100 # [€/yr]
         self.frs_el_cost = 0 # [€/yr] (not implemented)
         self.diesel_rs_cost = kpi.lcoe(self.rs_fuel*1000000/self.diesel_lhv*self.frs_uf, self.frs_capex, self.frs_opex_cost+self.frs_el_cost, 0, self.rs_lifetime, self.discount/100) # [€/l]
@@ -1664,54 +1700,270 @@ class Trucks():
         self.diesel_truck_cost = kpi.lcoe(self.truck_distance, self.ice_truck_capex, self.diesel_fuel_cost_yr+self.diesel_truck_opex_cost, 0, self.truck_lifetime, self.discount/1000) # [€/km]
         # Alternatives
         if gas_type == 'ch4': # Methane
-            # RS
+            # Refuelling station
             self.mrs_opex_cost = self.mrs_capex * self.mrs_opex / 100 # [€/yr]
             self.mrs_el_cost = 0 # [€/yr] (not implemented)
             self.ch4_rs_cost = kpi.lcoe(self.rs_fuel*1000*self.mrs_uf, self.mrs_capex, self.mrs_opex_cost+self.mrs_el_cost, 0, self.rs_lifetime, self.discount/100) # [€/MWhCH4]
             # Fuel
-            # self.alt_fuel_cost = self.ch4_cons * alt_lcoe # [€/100km]
-            # self.alt_fuel_nci = self.ch4_cons * alt_nci # [€/100km]
             self.ch4_cons_yr = self.ch4_cons * self.truck_distance / 100 / 1000 # [MWh/yr]
             self.ch4_fuel_cost_yr = self.ch4_cons_yr * (alt_lcoe+self.ch4_rs_cost) # [€/yr]
             self.ch4_fuel_ems = self.ch4_cons_yr * alt_nci # [kgCO2eq/yr]
             self.ch4_nci = self.ch4_fuel_ems / self.truck_distance # [kgCO2eq/km]
             # Total cost of ownership
             self.ch4_truck_opex_cost = self.ch4_truck_capex * self.ch4_truck_opex / 100 # [€/yr]
-            self.ch4_truck_cost = kpi.lcoe(self.truck_distance, self.ch4_truck_capex, self.ch4_fuel_cost_yr+self.ch4_truck_opex_cost, 0, self.truck_lifetime, self.discount/100) # [€/km]
+            self.ch4_cost = kpi.lcoe(self.truck_distance, self.ch4_truck_capex, self.ch4_fuel_cost_yr+self.ch4_truck_opex_cost, 0, self.truck_lifetime, self.discount/100) # [€/km]
             # Difference
-            self.d_cost = (self.ch4_truck_cost - self.diesel_truck_cost) # [€/km]
+            self.d_cost = (self.ch4_cost - self.diesel_truck_cost) # [€/km]
             self.d_ems = (self.diesel_nci - self.ch4_nci) / 1000 # [tCO2eq/km]
             self.d_cost_mwh = self.d_cost / (self.ch4_cons/100/1000) # [€/MWh]
             self.d_ems_mwh = self.d_ems / (self.ch4_cons/100/1000) # [tCO2eq/MWh]
             self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
             self.d_ems_bg = self.d_ems_mwh * bg_eff # [tCO2eq/MWh biogas]
         elif gas_type == 'h2': # Hydrogen
-            # RS
+            # Refuelling station
             self.hrs_opex_cost = self.hrs_capex * self.hrs_opex / 100 # [€/yr]
             self.hrs_el_cost = 0 # [€/yr] (not implemented)
             self.h2_rs_cost = kpi.lcoe(self.rs_fuel*1000*self.hrs_uf, self.hrs_capex, self.hrs_opex_cost+self.hrs_el_cost, 0, self.rs_lifetime, self.discount/100) # [€/MWhCH4]
-            self.ucrf = (self.discount/100*((1+(self.discount/100))**self.rs_lifetime)) / (((1+(self.discount/100))**20)-1)
-            self.h2_rs_cost2 = ((self.hrs_capex*self.ucrf) + self.hrs_opex_cost + self.hrs_el_cost) / (self.rs_fuel*1000*self.hrs_uf)
-            # self.alt_fuel_cost = self.h2_cons * alt_lcoe # [€/100km]
-            # self.alt_fuel_nci = self.h2_cons * alt_nci # [€/100km]
+            # self.ucrf = (self.discount/100*((1+(self.discount/100))**self.rs_lifetime)) / (((1+(self.discount/100))**20)-1)
+            # self.h2_rs_cost2 = ((self.hrs_capex*self.ucrf) + self.hrs_opex_cost + self.hrs_el_cost) / (self.rs_fuel*1000*self.hrs_uf)
+            # Fuel
             self.h2_cons_yr = self.h2_cons * self.truck_distance / 100 / 1000 # [MWh/yr]
-            self.h2_fuel_cost_yr = self.h2_cons_yr * (alt_lcoe+self.h2_rs_cost ) # [€/yr]
+            self.h2_fuel_cost_yr = self.h2_cons_yr * (alt_lcoe+self.h2_rs_cost) # [€/yr]
             self.h2_fuel_ems = self.h2_cons_yr * alt_nci # [kgCO2eq/yr]
             self.h2_nci = self.h2_fuel_ems / self.truck_distance # [kgCO2eq/km]
             # Total cost of ownership
             self.h2_truck_opex_cost = self.h2_truck_capex * self.h2_truck_opex / 100 # [€/yr]
-            self.h2_truck_cost = kpi.lcoe(self.truck_distance, self.h2_truck_capex, self.h2_fuel_cost_yr+self.h2_truck_opex_cost, 0, self.truck_lifetime, self.discount/100) # [€/km]
+            self.h2_cost = kpi.lcoe(self.truck_distance, self.h2_truck_capex, self.h2_fuel_cost_yr+self.h2_truck_opex_cost, 0, self.truck_lifetime, self.discount/100) # [€/km]
             # Difference
-            self.d_cost = (self.h2_truck_cost - self.diesel_truck_cost) # [€/km]
+            self.d_cost = (self.h2_cost - self.diesel_truck_cost) # [€/km]
             self.d_ems = (self.diesel_nci - self.h2_nci) / 1000 # [tCO2eq/km]
             self.d_cost_mwh = self.d_cost / (self.h2_cons/100/1000) # [€/MWh]
             self.d_ems_mwh = self.d_ems / (self.h2_cons/100/1000) # [tCO2eq/MWh]
+            self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
+            self.d_ems_bg = self.d_ems_mwh * bg_eff # [tCO2eq/MWh biogas]
+        elif gas_type == 'el': # Electricity (low-carbon alternative)
+            # Charging station
+            self.chrg_opex_cost = self.chrg_capex * self.chrg_opex / 100 # [€/yr]
+            self.chrg_el_cost = 0 # [€/yr]
+            self.chrg_cost = kpi.lcoe(self.rs_fuel*1000*self.chrg_uf, self.chrg_capex, self.chrg_opex_cost+self.chrg_el_cost, 0, self.rs_lifetime, self.discount/100) # [€/MWh]
+            # Fuel
+            self.el_cons_yr = self.el_cons * self.truck_distance / 100 / 1000 # [MWh/yr]
+            self.el_fuel_cost_yr = self.el_cons_yr * (alt_lcoe+self.chrg_cost) # [€/yr]
+            self.el_fuel_ems = self.el_cons_yr * alt_nci # [kgCO2eq/yr]
+            self.bev_nci = self.el_fuel_ems / self.truck_distance # [kgCO2eq/km]
+            # Total cost of ownership
+            self.bev_truck_opex_cost = self.bev_truck_capex * self.bev_truck_opex / 100 # [€/yr]
+            self.bev_cost = kpi.lcoe(self.truck_distance, self.bev_truck_capex, self.el_fuel_cost_yr+self.bev_truck_opex_cost, 0, self.truck_lifetime, self.discount/100) # [€/km]
+            # Difference
+            self.d_cost = (self.bev_cost - self.diesel_truck_cost) # [€/km]
+            self.d_ems = (self.diesel_nci - self.bev_nci) / 1000 # [tCO2eq/km]
+            self.d_cost_mwh = self.d_cost / (self.el_cons/100/1000) # [€/MWh]
+            self.d_ems_mwh = self.d_ems / (self.el_cons/100/1000) # [tCO2eq/MWh]
+        
+        # Carbon abatement cost
+        self.cac = self.d_cost / self.d_ems # [€/tCO2eq]
+        if gas_type == 'ch4' or gas_type == 'h2':
+            self.cac_bg = self.cac * self.d_ems_bg # [€/MWh biogas]
+        
+        
+    def competitiveness(self, alts):
+        """
+        Comparing pathway performance to reference low-carbon alternatives.
+        For heavy-duty vehicles, battery electric vehicles (BEVs) are considered,
+        together with electrolytic hydrogen and synthetic methane.
+        
+        Returns
+        -------
+        None.
+        
+        """
+        # Saving original pathway data
+        if self.gas_type == 'ch4':
+            self.pw_cost = self.ch4_cost
+            self.pw_nci = self.ch4_nci
+        elif self.gas_type == 'h2':
+            self.pw_cost = self.h2_cost
+            self.pw_nci = self.h2_nci
+        self.pw_cac = self.cac
+        self.pw_cac_bg = self.cac_bg
+        self.pw_d_cost = self.d_cost
+        self.pw_d_ems = self.d_ems
+        # Battery electric alternative
+        self.carbon_abatement('el', self.elec.price_base, self.elec.ems, 0)
+        self.alt_cost_el = self.bev_cost # [€/km]
+        self.alt_nci_el = self.bev_nci # [kgCO2eq/km]
+        self.alt_cac_el = self.cac # [€/tCO2eq]
+        self.alt_d_cost_el = self.d_cost # [€/km]
+        self.alt_d_ems_el = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_el = self.pw_cac - self.alt_cac_el # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_el = self.pw_d_cost - self.alt_d_cost_el # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_el = (self.alt_cost_diff_el / self.alt_d_cost_el) * 100 # [%]
+        self.alt_ems_diff_el = (self.pw_d_ems - self.alt_d_ems_el) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_el = self.alt_cost_diff_el / (self.alt_ems_diff_el/1000) # [€/tCO2eq]
+        # Electrolytic hydrogen
+        
+        # Synthetic methane
+
+
+class Shipping():
+    """
+    Definition...
+    """
+    # Class attibutes
+    hfo_ems = 330 # [kgCO2/MWh] (check if this makes sense)
+    mileage = 150000 # [km/yr]
+    lifetime = 25 # [years]
+    discount = 3 # [%]
+    
+    def __init__(self, time, gas_scen, cac_mode):
+        """
+        Creating instance of short-distance maritime shipping end-use class.
+        
+        Comments:
+            - Implement liquefaction cost based on existing data (perhaps in economics?)
+
+        Parameters
+        ----------
+        None.
+
+        Returns
+        -------
+        None.
+        
+        """
+        self.gas_scen = gas_scen
+        self.cac_mode = cac_mode
+        if time == 'st':
+            # HFO
+            self.capex_hfo = 28000000 # [€]
+            self.opex_hfo = 9 # [%]
+            self.hfo_cons = 650 # [kWh/km]
+            self.hfo_cost = 65 # [€/MWh]
+            # Methane
+            self.capex_ch4 = 35000000 # [€]
+            self.opex_ch4 = 7 # [%]
+            self.ch4_cons = 625 # [kWh/km]
+            self.ch4_liq_cost = 50 # [€/MWh]
+            # Hydrogen
+            self.capex_h2 = 55000000 # [€]
+            self.opex_h2 = 4.5 # [%]
+            self.h2_cons = 535 # [kWh/km]
+            self.h2_liq_cost = 80 # [€/MWh]
+        elif time == 'lt':
+            # HFO
+            self.capex_hfo = 28000000 # [€]
+            self.opex_hfo = 9 # [%]
+            self.hfo_cons = 650 # [kWh/km]
+            self.hfo_cost = 65 # [€/MWh]
+            # Methane
+            self.capex_ch4 = 30000000 # [€]
+            self.opex_ch4 = 8 # [%]
+            self.ch4_cons = 615 # [kWh/km]
+            self.ch4_liq_cost = 30 # [€/MWh]
+            # Hydrogen
+            self.capex_h2 = 35000000 # [€]
+            self.opex_h2 = 7 # [%]
+            self.h2_cons = 520 # [kWh/km]
+            self.h2_liq_cost = 45 # [€/MWh]
+            
+        # Changes based on cac_mode and/or gas infrastructure
+        if cac_mode == 'opex': # Set all CAPEX to zero
+            self.capex_hfo = 0 
+            self.capex_ch4 = 0
+            self.capex_h2 = 0
+        
+    
+    def economics(self, gas_type):
+        """
+        Calculating end use costs.
+        
+        Comments:
+            - Make more detailed liquefaction costs based on existing data!
+
+        Returns
+        -------
+        None.
+
+        """
+        temp = 0 
+            
+            
+    def carbon_abatement(self, gas_type, alt_lcoe, alt_nci, bg_eff):
+        """
+        Calculating carbon abatement cost.
+            
+        Returns
+        -------
+        cac : float
+             Carbon abatement cost [€/tCO2eq]
+            
+        """
+        self.gas_type = gas_type
+        # Reference (HFO in short term, what long?)
+        # Cost per km
+        self.opex_cost = self.capex_hfo * self.opex_hfo / 100 # [€/yr]
+        self.fuel_cost = self.mileage  * self.hfo_cons * self.hfo_cost / 1000 # [€/yr]
+        self.ref_cost = kpi.lcoe(self.mileage, self.capex_hfo, self.opex_cost+self.fuel_cost, 0, self.lifetime, self.discount/100) # [€/km]
+        # Emissions
+        self.fuel_ems = self.mileage  * self.hfo_cons * self.hfo_ems / 1000 # [tCO2eq/yr]
+        self.ref_nci = self.fuel_ems / self.mileage # [tCO2eq/km]
+        if gas_type == 'ch4': # Methane
+            # Cost per km
+            self.opex_cost = self.capex_ch4 * self.opex_ch4 / 100 # [€/yr]
+            self.fuel_cost = self.mileage  * self.ch4_cons * (alt_lcoe+self.ch4_liq_cost) / 1000 # [€/yr]
+            self.ch4_cost = kpi.lcoe(self.mileage, self.capex_ch4, self.opex_cost+self.fuel_cost, 0, self.lifetime, self.discount/100) # [€/km]
+            # Emissions
+            self.fuel_ems = self.mileage  * self.ch4_cons * alt_nci / 1000 # [tCO2eq/yr]
+            self.ch4_nci = self.fuel_ems / self.mileage # [tCO2eq/km]
+            # Difference
+            self.d_cost = (self.ch4_cost - self.ref_cost) # [€/km]
+            self.d_ems = (self.ref_nci - self.ch4_nci) / 1000 # [tCO2eq/km]
+            self.d_cost_mwh = self.d_cost / (self.ch4_cons/1000) # [€/MWh]
+            self.d_ems_mwh = self.d_ems / (self.ch4_cons/1000) # [tCO2eq/MWh]
+            self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
+            self.d_ems_bg = self.d_ems_mwh * bg_eff # [tCO2eq/MWh biogas]
+        elif gas_type == 'h2':
+            # Cost per km
+            self.opex_cost = self.capex_h2 * self.opex_h2 / 100 # [€/yr]
+            self.fuel_cost = self.mileage  * self.h2_cons * (alt_lcoe+self.h2_liq_cost) / 1000 # [€/yr]
+            self.h2_cost = kpi.lcoe(self.mileage, self.capex_h2, self.opex_cost+self.fuel_cost, 0, self.lifetime, self.discount/100) # [€/km]
+            # Emissions
+            self.fuel_ems = self.mileage  * self.h2_cons * alt_nci / 1000 # [tCO2eq/yr]
+            self.h2_nci = self.fuel_ems / self.mileage # [tCO2eq/km]
+            # Difference
+            self.d_cost = (self.h2_cost - self.ref_cost) # [€/km]
+            self.d_ems = (self.ref_nci - self.h2_nci) / 1000 # [tCO2eq/km]
+            self.d_cost_mwh = self.d_cost / (self.h2_cons/1000) # [€/MWh]
+            self.d_ems_mwh = self.d_ems / (self.h2_cons/1000) # [tCO2eq/MWh]
             self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
             self.d_ems_bg = self.d_ems_mwh * bg_eff # [tCO2eq/MWh biogas]
         
         # Carbon abatement cost
         self.cac = self.d_cost / self.d_ems # [€/tCO2eq]
         self.cac_bg = self.cac * self.d_ems_bg # [€/MWh biogas]
+        
+    
+    def competitiveness(self, alts):
+        """
+        Calculating abatement cost difference compared to reference low-carbon alternative.
+        
+        Returns
+        -------
+        cac_diff : float
+            Carbon abatement cost difference [€/tCO2eq]
+        
+        """
+        # Saving original pathway data
+        if self.gas_type == 'ch4':
+            self.pw_cost = self.ch4_cost
+            self.pw_nci = self.ch4_nci
+        elif self.gas_type == 'h2':
+            self.pw_cost = self.h2_cost
+            self.pw_nci = self.h2_nci
+        self.pw_cac = self.cac
+        self.pw_cac_bg = self.cac_bg
+        self.pw_d_cost = self.d_cost
+        self.pw_d_ems = self.d_ems
 
         
 class Steel():
@@ -1723,6 +1975,7 @@ class Steel():
             - E.g. by adapting electricity, carbon, and pelletizing emissions (maybe not, since it would not change the emission difference?)
             - Should heating be included, as industrial heating is a separate category?
         - What is the reference case? A new BF-BOF plant, or simply refurbishing of existing plants?
+        - For OPEX version, should consider coke input (vs. methane) vs. hydrogen + biocarbon?
     """
     # Reference case
     ref_cost = 600 # [€/tSteel] WHAT IS THE COST OF REPLACING NEW MILLS? NOT THE SAME AS CONSTRUCTING THEM?
@@ -1772,25 +2025,26 @@ class Steel():
         cac : float
             Carbon abatement cost [€/tCO2eq]
         
-        """    
+        """
+        self.gas_type = gas_type
         if gas_type == "ch4":
-            self.alt_fuel_cost = self.ch4_cons * 13.9 * alt_lcoe / 1000 # [€/tSteel]
-            self.alt_fuel_nci = self.ch4_cons * 13.9 * alt_nci / 1000 # [kgCO2eq/tSteel]
-            self.alt_tot_cost = (self.alt_fuel_cost + self.cost_no_ch4) / (self.ch4_cons*13.9/1000) # [€/MWh]
-            self.alt_tot_nci = (self.alt_fuel_nci + self.ems_no_ch4) / (self.ch4_cons*13.9*1000/1000) # [tCO2eq/MWh]
-            self.d_cost = (self.alt_tot_cost - self.ref_cost)  / (self.ch4_cons*13.9/1000) # [€/MWh]
-            self.d_ems = (self.ref_ems - self.alt_tot_nci) / (self.ch4_cons*13.9*1000/1000) # [kgCO2eq/MWh]
+            self.ch4_fuel_cost = self.ch4_cons * 13.9 * alt_lcoe / 1000 # [€/tSteel]
+            self.ch4_fuel_nci = self.ch4_cons * 13.9 * alt_nci / 1000 # [kgCO2eq/tSteel]
+            self.ch4_cost = (self.ch4_fuel_cost + self.cost_no_ch4) / (self.ch4_cons*13.9/1000) # [€/MWh]
+            self.ch4_nci = (self.ch4_fuel_nci + self.ems_no_ch4) / (self.ch4_cons*13.9*1000/1000) # [tCO2eq/MWh]
+            self.d_cost = (self.ch4_cost - self.ref_cost) / (self.ch4_cons*13.9/1000) # [€/MWh]
+            self.d_ems = (self.ref_ems - self.ch4_nci) / (self.ch4_cons*13.9*1000/1000) # [kgCO2eq/MWh]
             self.d_cost_mwh = self.d_cost # [€/MWh]
             self.d_ems_mwh = self.d_ems # [kgCO2eq/MWh]
             self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
             self.d_ems_bg = self.d_ems_mwh * bg_eff # [tCO2eq/MWh biogas]
         elif gas_type == "h2":
-            self.alt_fuel_cost = self.h2_cons * 33.3 * alt_lcoe / 1000 # [€/tSteel]
-            self.alt_fuel_nci = self.h2_cons* 33.3 * alt_nci / 1000 # [kgCO2eq/tSteel]
-            self.alt_tot_cost = self.alt_fuel_cost + self.cost_no_h2 # [€/tSteel]
-            self.alt_tot_nci = self.alt_fuel_nci + self.ems_no_h2# [kgCO2eq/tSteel]
-            self.d_cost = (self.alt_tot_cost - self.ref_cost)  / (self.h2_cons*33.3/1000) # [€/MWh]
-            self.d_ems = (self.ref_ems - self.alt_tot_nci) / (self.h2_cons*33.3*1000/1000) # [kgCO2eq/MWh]
+            self.h2_fuel_cost = self.h2_cons * 33.3 * alt_lcoe / 1000 # [€/tSteel]
+            self.h2_fuel_nci = self.h2_cons* 33.3 * alt_nci / 1000 # [kgCO2eq/tSteel]
+            self.h2_cost = self.h2_fuel_cost + self.cost_no_h2 # [€/tSteel]
+            self.h2_nci = self.h2_fuel_nci + self.ems_no_h2# [kgCO2eq/tSteel]
+            self.d_cost = (self.h2_cost - self.ref_cost) / (self.h2_cons*33.3/1000) # [€/MWh]
+            self.d_ems = (self.ref_ems - self.h2_nci) / (self.h2_cons*33.3*1000/1000) # [kgCO2eq/MWh]
             self.d_cost_mwh = self.d_cost # [€/MWh]
             self.d_ems_mwh = self.d_ems # [kgCO2eq/MWh]
             self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
@@ -1799,6 +2053,29 @@ class Steel():
         # Carbon abatement cost
         self.cac = self.d_cost / self.d_ems # [€/tCO2eq]
         self.cac_bg = self.cac * self.d_ems_bg # [€/MWh biogas]
+        
+    
+    def competitiveness(self, alts):
+        """
+        Calculating abatement cost difference compared to reference low-carbon alternative.
+        
+        Returns
+        -------
+        cac_diff : float
+            Carbon abatement cost difference [€/tCO2eq]
+        
+        """
+        # Saving original pathway data
+        if self.gas_type == 'ch4':
+            self.pw_cost = self.ch4_cost
+            self.pw_nci = self.ch4_nci
+        elif self.gas_type == 'h2':
+            self.pw_cost = self.h2_cost
+            self.pw_nci = self.h2_nci
+        self.pw_cac = self.cac
+        self.pw_cac_bg = self.cac_bg
+        self.pw_d_cost = self.d_cost
+        self.pw_d_ems = self.d_ems
 
 
 class Ammonia():
@@ -1875,6 +2152,7 @@ class Ammonia():
             Carbon abatement cost [€/tCO2eq]
         
         """
+        self.gas_type = gas_type
         # Reference system (methane-based)
         # Cost
         self.capex_cost = self.capex_ch4 * self.nh3_cap # [€]
@@ -1897,10 +2175,10 @@ class Ammonia():
             self.el_emissions = self.el_cons_ch4 * self.nh3_cap * self.el_ems / 1000000 # [tCO2/yr]
             self.bio_emissions = self.ng_ems * self.nh3_cap / 1000 # [tCO2/yr]
             self.fuel_emissions = self.ch4_cons * self.nh3_cap * alt_nci / 1000 # [tCO2/yr]
-            self.ch4_emissions = (self.el_emissions + self.fuel_emissions) / self.nh3_cap # [tCO2/yr]
+            self.ch4_nci = (self.el_emissions + self.fuel_emissions) / self.nh3_cap # [tCO2/yr]
             # Difference
             self.d_cost = (self.ch4_cost - self.ref_cost) # [€/tNH3]
-            self.d_ems = (self.ref_emissions - self.ch4_emissions) # [tCO2eq/tNH3]
+            self.d_ems = (self.ref_emissions - self.ch4_nci) # [tCO2eq/tNH3]
             self.d_cost_mwh = self.d_cost / self.ch4_cons # [€/MWh]
             self.d_ems_mwh = self.d_ems / self.ch4_cons # [tCO2eq/MWh]
             self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
@@ -1916,10 +2194,10 @@ class Ammonia():
             self.el_emissions = self.el_cons_h2 * self.nh3_cap * self.el_ems / 1000000 # [tCO2/yr]
             self.bio_emissions = self.ng_ems * self.nh3_cap / 1000 # [tCO2/yr]
             self.fuel_emissions = self.h2_cons * self.nh3_cap * alt_nci / 1000 # [tCO2/yr]
-            self.h2_emissions = (self.el_emissions + self.fuel_emissions) / self.nh3_cap # [tCO2/yr]
+            self.h2_nci = (self.el_emissions + self.fuel_emissions) / self.nh3_cap # [tCO2/yr]
             # Difference
             self.d_cost = (self.h2_cost - self.ref_cost) # [€/tNH3]
-            self.d_ems = (self.ref_emissions - self.h2_emissions) # [tCO2eq/tNH3]
+            self.d_ems = (self.ref_emissions - self.h2_nci) # [tCO2eq/tNH3]
             self.d_cost_mwh = self.d_cost / self.h2_cons # [€/MWh]
             self.d_ems_mwh = self.d_ems / self.h2_cons # [tCO2eq/MWh]
             self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
@@ -1928,6 +2206,29 @@ class Ammonia():
         # Carbon abatement cost
         self.cac = self.d_cost / self.d_ems # [€/tCO2]
         self.cac_bg = self.cac * self.d_ems_bg # [€/MWh biogas]
+        
+        
+    def competitiveness(self, alts):
+        """
+        Calculating abatement cost difference compared to reference low-carbon alternative.
+        
+        Returns
+        -------
+        cac_diff : float
+            Carbon abatement cost difference [€/tCO2eq]
+        
+        """
+        # Saving original pathway data
+        if self.gas_type == 'ch4':
+            self.pw_cost = self.ch4_cost
+            self.pw_nci = self.ch4_nci
+        elif self.gas_type == 'h2':
+            self.pw_cost = self.h2_cost
+            self.pw_nci = self.h2_nci
+        self.pw_cac = self.cac
+        self.pw_cac_bg = self.cac_bg
+        self.pw_d_cost = self.d_cost
+        self.pw_d_ems = self.d_ems
 
 
 class Methanol():
@@ -2007,6 +2308,7 @@ class Methanol():
             Carbon abatement cost [€/tCO2eq]
         
         """
+        self.gas_type = gas_type
         self.meoh_cap = 100000 # [tMeOH/yr]
         # Reference system
         # Cost
@@ -2030,10 +2332,10 @@ class Methanol():
             self.el_emissions = self.el_cons_ch4 * self.meoh_cap * self.el_ems / 1000000 # [tCO2/yr]
             self.bio_emissions = self.ng_ems * self.meoh_cap / 1000 # [tCO2/yr]
             self.fuel_emissions = self.ch4_cons * self.meoh_cap * alt_nci / 1000 # [tCO2/yr]
-            self.ch4_emissions = (self.el_emissions + self.fuel_emissions) / self.meoh_cap # [tCO2/yr]
+            self.ch4_nci = (self.el_emissions + self.fuel_emissions) / self.meoh_cap # [tCO2/yr]
             # Difference
             self.d_cost = (self.ch4_cost - self.ref_cost) # [€/tMeOH]
-            self.d_ems = (self.ref_emissions - self.ch4_emissions) # [tCO2eq/tMeOH]
+            self.d_ems = (self.ref_emissions - self.ch4_nci) # [tCO2eq/tMeOH]
             self.d_cost_mwh = self.d_cost / self.ch4_cons # [€/MWh]
             self.d_ems_mwh = self.d_ems / self.ch4_cons # [tCO2eq/MWh]
             self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
@@ -2050,10 +2352,10 @@ class Methanol():
             self.el_emissions = self.el_cons_h2 * self.meoh_cap * self.el_ems / 1000000 # [tCO2/yr]
             self.bio_emissions = self.ng_ems * self.meoh_cap / 1000 # [tCO2/yr]
             self.fuel_emissions = self.h2_cons * self.meoh_cap * alt_nci / 1000 # [tCO2/yr]
-            self.h2_emissions = (self.el_emissions + self.fuel_emissions) / self.meoh_cap # [tCO2/tMeOH]
+            self.h2_nci = (self.el_emissions + self.fuel_emissions) / self.meoh_cap # [tCO2/tMeOH]
             # Difference
             self.d_cost = (self.h2_cost - self.ref_cost) # [€/tMeOH]
-            self.d_ems = (self.ref_emissions - self.h2_emissions) # [tCO2eq/tMeOH]
+            self.d_ems = (self.ref_emissions - self.h2_nci) # [tCO2eq/tMeOH]
             self.d_cost_mwh = self.d_cost / self.h2_cons # [€/MWh]
             self.d_ems_mwh = self.d_ems / self.h2_cons # [tCO2eq/MWh]
             self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
@@ -2062,6 +2364,29 @@ class Methanol():
         # Carbon abatement cost
         self.cac = self.d_cost / self.d_ems # [€/tCO2]
         self.cac_bg = self.cac * self.d_ems_bg # [€/MWh biogas]
+        
+        
+    def competitiveness(self, alts):
+        """
+        Calculating abatement cost difference compared to reference low-carbon alternative.
+        
+        Returns
+        -------
+        cac_diff : float
+            Carbon abatement cost difference [€/tCO2eq]
+        
+        """
+        # Saving original pathway data
+        if self.gas_type == 'ch4':
+            self.pw_cost = self.ch4_cost
+            self.pw_nci = self.ch4_nci
+        elif self.gas_type == 'h2':
+            self.pw_cost = self.h2_cost
+            self.pw_nci = self.h2_nci
+        self.pw_cac = self.cac
+        self.pw_cac_bg = self.cac_bg
+        self.pw_d_cost = self.d_cost
+        self.pw_d_ems = self.d_ems
         
         
 class Power():
@@ -2139,6 +2464,7 @@ class Power():
             Carbon abatement cost [€/tCO2eq]
         
         """
+        self.gas_type = gas_type
         self.el_cap = 10 # [MWel]
         # Reference system (what should this be? Currently assuming fossil gas-fired OCGT)
         # Cost
@@ -2156,10 +2482,10 @@ class Power():
             self.fuel_cost = self.fuel_cons * alt_lcoe # [€/yr]
             self.ch4_cost = kpi.lcoe(self.el_cap*self.gt_flh, self.capex_cost, self.opex_cost+self.fuel_cost, 0, self.lifetime, self.discount/100) # [€/MWhel]
             # Emissions
-            self.ch4_emissions = self.fuel_cons * alt_nci / (1000*self.el_cap*self.gt_flh) # [tCO2eq/MWhel]
+            self.ch4_nci = self.fuel_cons * alt_nci / (1000*self.el_cap*self.gt_flh) # [tCO2eq/MWhel]
             # Difference
             self.d_cost = (self.ch4_cost - self.ref_cost) # [€/MWhel]
-            self.d_ems = (self.ref_emissions - self.ch4_emissions) # [tCO2eq/MWhel]
+            self.d_ems = (self.ref_emissions - self.ch4_nci) # [tCO2eq/MWhel]
             self.d_cost_mwh = self.d_cost * self.ch4_eff # [€/MWh]
             self.d_ems_mwh = self.d_ems * self.ch4_eff # [tCO2eq/MWh]
             self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
@@ -2171,10 +2497,10 @@ class Power():
             self.fuel_cost = self.fuel_cons * alt_lcoe # [€/yr]
             self.h2_cost = kpi.lcoe(self.el_cap*self.gt_flh, self.capex_cost, self.opex_cost+self.fuel_cost, 0, self.lifetime, self.discount/100) # [€/MWhel]
             # Emissions
-            self.h2_emissions = self.fuel_cons * alt_nci / (1000*self.el_cap*self.gt_flh) # [tCO2eq/MWhel]
+            self.h2_nci = self.fuel_cons * alt_nci / (1000*self.el_cap*self.gt_flh) # [tCO2eq/MWhel]
             # Difference
             self.d_cost = (self.h2_cost - self.ref_cost) # [€/MWhel]
-            self.d_ems = (self.ref_emissions - self.h2_emissions) # [tCO2eq/MWhel]
+            self.d_ems = (self.ref_emissions - self.h2_nci) # [tCO2eq/MWhel]
             self.d_cost_mwh = self.d_cost * self.h2_eff # [€/MWh]
             self.d_ems_mwh = self.d_ems * self.h2_eff # [tCO2eq/MWh]
             self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
@@ -2183,7 +2509,259 @@ class Power():
         # Carbon abatement cost
         self.cac = self.d_cost / self.d_ems # [€/tCO2]
         self.cac_bg = self.cac * self.d_ems_bg # [€/MWh biogas]
+        
+        
+    def competitiveness(self, alts):
+        """
+        Calculating abatement cost difference compared to reference low-carbon alternative.
+        
+        Returns
+        -------
+        cac_diff : float
+            Carbon abatement cost difference [€/tCO2eq]
+        
+        """
+        # Saving original pathway data
+        if self.gas_type == 'ch4':
+            self.pw_cost = self.ch4_cost
+            self.pw_nci = self.ch4_nci
+        elif self.gas_type == 'h2':
+            self.pw_cost = self.h2_cost
+            self.pw_nci = self.h2_nci
+        self.pw_cac = self.cac
+        self.pw_cac_bg = self.cac_bg
+        self.pw_d_cost = self.d_cost
+        self.pw_d_ems = self.d_ems
             
+        
+class CHP():
+    """
+    Combined heat and power generation end-use class.
+
+    """
+    coal_price = 0 # [€/MWh]
+    coal_ems = 350 # [kgCO2eq/MWh]
+    bm_price = 30 # [€/MWh]
+    bm_ems = 30 # [kgCO2eq/MWh]
+    cap_el = 10000 # [kWel]
+    discount = 8 # [%]
+
+    def __init__(self, time, gas_scen, carbon, cac_mode):
+        """
+        Creating class instance and defining parameters based on background scenario.
+        
+        Comments:
+            - Now assuming large-scale CCGT, but maybe small-scale is more likely for biogas?
+                - A non-upgrading case even makes sense here, but hard to implement in rest of model?
+            - Currently assuming they all have the same CF (for simplicity, but makes sense if local heat demand?)
+                - If not, we need to match annual production rather than power capacity (I think?)
+                - Or simply calculate LCOE first and then multiply with annual production?
+
+        Parameters
+        ----------
+        None.
+
+        Returns
+        -------
+        None.
+        
+        """
+        
+        if time == 'st':
+            # Reference (marginal electricity, coal, and heat, some biofuel(?))
+            # Detailed values currently from (and existing GT sources): https://energy.ec.europa.eu/system/files/2020-10/final_report_levelised_costs_0.pdf
+            # Electricity
+            self.capex_coal = 2000 # [€/kWel]
+            self.opex_coal = 2 # [%]
+            self.lt_coal = 40 # [years]
+            self.cf_coal = 0.8
+            self.n_coal = 0.38
+            self.coal_price = 10 # [€/MWh]
+            self.co2_price = carbon.co2_value # [€/tCO2]
+            # Heat
+            self.capex_boiler = 800 # [€/kWth]
+            self.opex_boiler = 4 # [%]
+            self.lt_boiler = 25 # [years]
+            self.cf_boiler = 0.8
+            self.n_boiler = 0.85
+            self.bm_price = 30 # [€/MWh]
+            # Methane
+            self.capex_ch4 = 900 # [€/kWel]
+            self.opex_ch4 = 3 # [%]
+            self.lt_ch4 = 35 # [years]
+            self.cf_ch4 = 0.8
+            self.n_el_ch4 = 0.55 # [el LHV]
+            self.n_heat_ch4 = 0.3 # [th LHV]
+            # Hydrogen
+            self.capex_h2 = 1000 # [€/kWel]
+            self.opex_h2 = 3 # [%]
+            self.lt_h2 = 35 # [years]
+            self.cf_h2 = 0.8
+            self.n_el_h2 = 0.55 # [LHV]
+            self.n_heat_h2 = 0.3 # [th LHV]
+        elif time == 'lt':
+            # Reference (marginal electricity, gas(?), and heat, some biofuel(?))
+            # Detailed values currently from (and existing GT sources): https://energy.ec.europa.eu/system/files/2020-10/final_report_levelised_costs_0.pdf
+            # Electricity
+            self.capex_coal = 2000 # [€/kWel]
+            self.opex_coal = 2 # [%]
+            self.lt_coal = 40 # [years]
+            self.cf_coal = 0.8
+            self.n_coal = 0.38
+            self.coal_price = 15 # [€/MWh]
+            self.co2_price = carbon.co2_value # [€/tCO2]
+            # Heat
+            self.capex_boiler = 800 # [€/kWth]
+            self.opex_boiler = 4 # [%]
+            self.lt_boiler = 25 # [years]
+            self.cf_boiler = 0.8
+            self.n_boiler = 0.85
+            self.bm_price = 30 # [€/MWh]
+            # Methane
+            self.capex_ch4 = 900 # [€/kWel]
+            self.opex_ch4 = 3 # [%]
+            self.lt_ch4 = 35 # [years]
+            self.cf_ch4 = 0.8
+            self.n_el_ch4 = 0.55 # [el LHV]
+            self.n_heat_ch4 = 0.3 # [th LHV]
+            # Hydrogen
+            self.capex_h2 = 1000 # [€/kWel]
+            self.opex_h2 = 3 # [%]
+            self.lt_h2 = 35 # [years]
+            self.cf_h2 = 0.8
+            self.n_el_h2 = 0.55 # [LHV]
+            self.n_heat_h2 = 0.3 # [th LHV]
+            
+        # Changes based on cac_mode and/or gas infrastructure
+        if cac_mode == 'opex':
+            self.capex_coal = 0
+            self.capex_boiler = 0
+            self.capex_ch4 = 0 
+            self.capex_h2 = 0 
+            self.lt_coal = 30
+            self.lt_boiler = 30
+            self.lt_ch4 = 30
+            self.lt_h2 = 30
+            self.cf_coal = 0.8
+            self.cf_boiler = 0.8
+            self.cf_ch4 = 0.8
+            self.cf_h2 = 0.8
+            
+        
+    def economics(self, gas_type):
+        """
+        Calculating end use costs.
+
+        Returns
+        -------
+        None.
+        """
+        temp = 0 
+        
+    def carbon_abatement(self, gas_type, alt_lcoe, alt_nci, bg_eff):
+        """
+        Calculating carbon abatement cost.
+        Based on assume electrical capacity (10 MW)
+        
+        Returns
+        -------
+        cac : float
+            Carbon abatement cost [€/tCO2eq]
+        
+        """
+        self.gas_type = gas_type
+        # Reference
+        # Electricity
+        # Cost (LCOE)
+        self.capex_cost = self.capex_coal * self.cap_el # [€]
+        self.opex_cost = self.capex_cost* self.opex_coal / 100 # [€/yr]
+        self.fuel_dem = self.cap_el * self.cf_coal * 8760 / (1000 * self.n_coal) # [MWh/yr]
+        self.fuel_cost = self.fuel_dem * self.coal_price # [€/yr]
+        self.el_gen = self.cap_el * self.cf_coal * 8760 / 1000 # [MWhel/yr]
+        self.ref_cost_el = kpi.lcoe(self.el_gen, self.capex_cost, self.opex_cost+self.fuel_cost, 0, self.lt_coal, self.discount/100) # [€/MWhel]
+        # Emissions
+        self.fuel_ems = self.fuel_dem * self.coal_ems / 1000 # [tCO2eq/yr]
+        self.ref_el_nci = self.fuel_ems / self.el_gen # [tCO2eq/MWhel]
+        # Heat (LCOHt)
+        if gas_type == 'ch4':
+            self.cap_heat = self.cap_el / self.n_el_ch4 * self.n_heat_ch4 # [kW]
+        elif gas_type == 'h2':
+            self.cap_heat = self.cap_el / self.n_el_h2 * self.n_heat_h2 # [kW]
+        self.capex_cost = self.capex_boiler * self.cap_heat # [€]
+        self.opex_cost = self.capex_cost* self.opex_boiler / 100 # [€/yr]
+        self.fuel_dem = self.cap_heat * self.cf_boiler * 8760 / (1000 * self.n_boiler) # [MWh/yr]
+        self.fuel_cost = self.fuel_dem * self.bm_price # [€/yr]
+        self.heat_gen = self.cap_heat * self.cf_boiler * 8760 / 1000 # [MWhel/yr]
+        self.ref_cost_heat = kpi.lcoe(self.heat_gen, self.capex_cost, self.opex_cost+self.fuel_cost, 0, self.lt_boiler, self.discount/100) # [€/MWhel]
+        # Emissions
+        self.fuel_ems = self.fuel_dem * self.bm_ems / 1000 # [tCO2eq/yr]
+        self.ref_heat_nci = self.fuel_ems / self.heat_gen # [tCO2eq/MWhel]
+        if gas_type == 'ch4': # Methane
+            # Cost
+            self.capex_cost = self.capex_ch4 * self.cap_el # [€]
+            self.opex_cost = self.capex_cost* self.opex_ch4 / 100 # [€/yr]
+            self.fuel_dem = self.cap_el * self.cf_ch4 * 8760 / (1000 * self.n_el_ch4) # [MWh/yr]
+            self.fuel_cost = self.fuel_dem * alt_lcoe # [€/yr]
+            self.el_gen = self.cap_el * self.cf_ch4 * 8760 / 1000 # [MWhel/yr]
+            self.heat_gen = self.cap_heat * self.cf_ch4 * 8760 / 1000 # [MWhel/yr]
+            self.ch4_cost = kpi.lcoe(self.el_gen+self.heat_gen, self.capex_cost, self.opex_cost+self.fuel_cost, 0, self.lt_ch4, self.discount/100) # [€/MWhel]
+            # Emissions
+            self.fuel_ems = self.fuel_dem * alt_nci / 1000 # [tCO2eq/yr]
+            self.ch4_nci = self.fuel_ems / self.el_gen # [tCO2eq/MWhel]
+            # Difference
+            self.d_cost = (self.ch4_cost - ((self.ref_cost_el*self.n_el_ch4) + (self.ref_cost_heat*self.n_heat_ch4))) # [€/MWh]
+            self.d_ems = ((self.ref_el_nci*self.n_el_ch4) + (self.ref_heat_nci*self.n_heat_ch4) - self.ch4_nci) # [tCO2eq/MWhel]
+            self.d_cost_mwh = self.d_cost * (self.n_el_ch4+self.n_heat_ch4) # [€/MWh]
+            self.d_ems_mwh = self.d_ems * (self.n_el_ch4+self.n_heat_ch4) # [tCO2eq/MWh]
+            self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
+            self.d_ems_bg = self.d_ems_mwh * bg_eff # [tCO2eq/MWh biogas]
+        elif gas_type == 'h2': # Methane
+            # Cost
+            self.capex_cost = self.capex_h2 * self.cap_el # [€]
+            self.opex_cost = self.capex_cost* self.opex_h2 / 100 # [€/yr]
+            self.fuel_dem = self.cap_el * self.cf_h2 * 8760 / (1000 * self.n_el_h2) # [MWh/yr]
+            self.fuel_cost = self.fuel_dem * alt_lcoe # [€/yr]
+            self.el_gen = self.cap_el * self.cf_h2 * 8760 / 1000 # [MWhel/yr]
+            self.heat_gen = self.cap_heat * self.cf_h2 * 8760 / 1000 # [MWhel/yr]
+            self.h2_cost = kpi.lcoe(self.el_gen+self.heat_gen, self.capex_cost, self.opex_cost+self.fuel_cost, 0, self.lt_h2, self.discount/100) # [€/MWhel]
+            # Emissions
+            self.fuel_ems = self.fuel_dem * alt_nci / 1000 # [tCO2eq/yr]
+            self.h2_nci = self.fuel_ems / self.el_gen # [tCO2eq/MWhel]
+            # Difference
+            self.d_cost = (self.h2_cost - ((self.ref_cost_el*self.n_el_h2) + (self.ref_cost_heat*self.n_heat_h2))) # [€/MWh]
+            self.d_ems = ((self.ref_el_nci*self.n_el_h2) + (self.ref_heat_nci*self.n_heat_h2) - self.h2_nci) # [tCO2eq/MWhel]
+            self.d_cost_mwh = self.d_cost * (self.n_el_h2+self.n_heat_h2) # [€/MWh]
+            self.d_ems_mwh = self.d_ems * (self.n_el_h2+self.n_heat_h2) # [tCO2eq/MWh]
+            self.d_cost_bg = self.d_cost_mwh * bg_eff # [€/MWh biogas]
+            self.d_ems_bg = self.d_ems_mwh * bg_eff # [tCO2eq/MWh biogas]
+            
+        # Carbon abatement cost
+        self.cac = self.d_cost / self.d_ems # [€/tCO2]
+        self.cac_bg = self.cac * self.d_ems_bg # [€/MWh biogas]
+        
+        
+    def competitiveness(self, alts):
+        """
+        Calculating abatement cost difference compared to reference low-carbon alternative.
+        
+        Returns
+        -------
+        cac_diff : float
+            Carbon abatement cost difference [€/tCO2eq]
+        
+        """
+        # Saving original pathway data
+        if self.gas_type == 'ch4':
+            self.pw_cost = self.ch4_cost
+            self.pw_nci = self.ch4_nci
+        elif self.gas_type == 'h2':
+            self.pw_cost = self.h2_cost
+            self.pw_nci = self.h2_nci
+        self.pw_cac = self.cac
+        self.pw_cac_bg = self.cac_bg
+        self.pw_d_cost = self.d_cost
+        self.pw_d_ems = self.d_ems
+        
 
 
 """ Calculations """

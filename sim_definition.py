@@ -23,11 +23,17 @@ How to use:
 """
 
 """
+To do:
+     - Implement a KPI comparing costs to reference low-carbon system!
+         - Interesting question: at what carbon value are the equal?
+
 Comments:
     - WHY THE INTERNAL RANKING WITHIN THE SAME GAS DIFFER FOR DIFFERENT END-USES?
         - Some of the OPEX is electricity? (and CAPEX, if included)
     - Should fossil-free transport fuels be assumed in the future?
     - Is CCS cost a possible reference cost?
+        - Also for large-scale methane use?
+        - E.g. ammonia and methanol production
     - Focus on energy carrier, not necessarily use, i.e. CH4 conversion to H2 at use site an option?
         - In some cases (e.g. ammonia, and partly methanol), CH4 essentially means on-site H2 production
         - Would need to combine CH4 distribution with H2 production and use?
@@ -38,9 +44,8 @@ Comments:
     - If we also vary in time, maybe we should not use scaling factors, but rather fixed costs at small
       and large scale production etc? Means we don't need learning rates either, but could assume for future
       based on literature estimates
-    - CCS possible for large-scale methane use?
-        - E.g. ammonia and methanol production
     - Heat integration possible for on-site gas production (at demand)?
+        - Also for upgrading before SMR/MP! (i.e. remove certain amount of heat cost/emissions)
     - Should diesel price be w/ or w/o taxes? Make sure it is the same in all pathway classes!
         - Fossil fuel prices key sensitivity parameter!
     - Should connect all discount rates to simplify senstivity analysis
@@ -64,6 +69,14 @@ Comments:
         - Currently only biogas/biomethane storage before is assumed
         - Also need to sort out BG storage for technologies where upgrading is not used before conversion (currently assuming a simple factor increase)
     - Methanation flexibility: only electrolyzer or also methanation reactor (currently the latter)?
+    - Should emissions be discounted?
+    - Should there be a cost for CO2 emissions?
+    - How should the alternative CH4/H2 production be defined from a cost/size perspective?
+        - Should it be assumed to be on-site? If not, what distribution to consider?
+        - Should it operate flexibly or not?
+        - An option is to simply set a given LCOH in short and long term? But more complicated for e-CH4
+        - Maybe the more interesting point would be to find LCOE/H above which we are competitive?
+            - But that's obvious from conv+dist costs?
 """
 
 from itertools import product
@@ -91,19 +104,19 @@ conversion = ['upgr_as_base','meth_bio_bg_pem_base', 'meth_bio_bg_pem_flex','smr
     
 distribution = ['road_liq','road_cmp','grid_ext']
 
-# End-uses (all not implemented)
-    # Transport: heavy-duty road (hdr), maritime shipping (shp), maritime shipping methanol-based (meoh_shp)
-    # Industry: heat (ht), steel (stl), ammonia/fertilizer (nh3), methanol (meoh)
+# End-uses
+    # Transport: heavy-duty road (hdr), maritime shipping (shp)
+    # Industry: heat (ht, not implemented!), steel (stl), ammonia/fertilizer (nh3), methanol (meoh)
     # Electricity: balancing/peak demand (pow), combined heat and power (chp)
     
-end_use = ['hdr','stl','nh3','meoh','pow']
+end_use = ['hdr','stl','nh3','meoh','pow','shp']#,'chp']
 
 """ Defining background system scenarios """
 # Biogas: small-scale (sml), large-scale (lrg)
 biogas = ['sml','lrg']
 # Gas: methane-based (ch4), hydrogen-based (h2), no grid (nan) methane as hydrogen carrier (ch4-h2; not implemented)
 gas = ['ch4','h2','nan']
-# Electricity: low intermittency (li), high intermittency (hi) (consider simply having higher and lower prices, if flexibility is put in pathways)
+# Electricity: low intermittency (li), high intermittency (hi) (currently only low/high prices)
 el = ['li','hi']
 # Carbon: less developed low value (low), more developed high value (high)
 carbon = ['low','hgh']
@@ -118,7 +131,7 @@ all_scenarios = [list(i) for i in product(*options)]
 scenarios = {f"S{i}": Scenario(f"Scenario {i}", *scen, conversion, distribution, end_use) for i, scen in enumerate(all_scenarios, start=1)}
 # Create dataframes for optimal pathway storage {scenario: {end-use: (pathway, KPI)}}
 opt_pw_cac = {} # Optimum based on CAC
-opt_pw_nci = {} # Optimum based on NCI
+opt_pw_cac_bg = {} # Optimum based on NCI
 
 """ Analysis """
 # Run simulation
@@ -127,7 +140,7 @@ for name, scen in scenarios.items():
     scen.analysis(cac_mode='opex')
     # Save scenario descriptions
     opt_pw_cac[scen.describe()] = {}
-    opt_pw_nci[scen.describe()] = {}
+    opt_pw_cac_bg[scen.describe()] = {}
     # Extract best pathway for each end-use and scenario
     for path, kpis in scen.pathways.items():
         end_use = path.split('__')[2] # Define end-use
@@ -136,25 +149,25 @@ for name, scen in scenarios.items():
         min_cac = opt_pw_cac[scen.describe()].get(end_use) # Current minimum CAC
         if min_cac is None or cac < min_cac[1]:
             opt_pw_cac[scen.describe()][end_use] = (path, cac)
-        # NCI analysis (replace with other KPI)
-        # nci = kpis.get('NCI') # Store NCI
-        # min_nci = opt_pw_nci[scen.describe()].get(end_use) # Current minimum NCI
-        # if min_nci is None or nci < min_nci[1]:
-        #     opt_pw_nci[scen.describe()][end_use] = (path, nci)
+        # CAC-BG analysis (replace with other KPI?)
+        cac_bg = kpis.get('CAC per BG') # Store NCI
+        min_cac_bg = opt_pw_cac_bg[scen.describe()].get(end_use) # Current minimum NCI
+        if min_cac_bg is None or cac_bg < min_cac_bg[1]:
+            opt_pw_cac_bg[scen.describe()][end_use] = (path, cac_bg)
             
 # Create dataframes per end-use
 results_cac = other.dict_to_df(opt_pw_cac, 'CAC')
-# results_nci = other.dict_to_df(opt_pw_nci, 'NCI')    
+results_cac_bg = other.dict_to_df(opt_pw_cac_bg, 'CAC-BG')    
 
 """ Plotting """
 # Plot cost vs. emissions difference
 scen_plot = [] # Define specific scenario parameters to highlight
-pw_plot = ['upgr','stl'] # Define specific pathways to highlight
+pw_plot = ['shp'] # Define specific pathways to highlight
 plot.cost_ems(scenarios, scen_plot, pw_plot)
 
-# Carbon abatement cost comparison ()
-scen_plot = ['lrg','nan','li','low','lng','lt'] # Define specific scenario
-eu_plot = ['nh3'] # Define specific end-use
+# Carbon abatement cost comparison (include CAC substitution/difference as another marker?)
+scen_plot = ['lrg','h2','li','hgh','lng','st'] # Define specific scenario
+eu_plot = ['hdr'] # Define specific end-use
 plot.cac_comp(scenarios, scen_plot, eu_plot)
 
 # Plot cost breakdown for selected scenario/pathway

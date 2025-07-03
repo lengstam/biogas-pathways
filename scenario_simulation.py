@@ -44,14 +44,16 @@ class Biogas():
                 self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
                 self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
                 self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
-                self.bg_price = 75 # [€/MWh]
+                self.price = 75 # [€/MWh]
+                self.ems = 50 # [kgCO2eq/MWh]
             elif time == 'lt':
                 self.bg_size = 250 # [Nm3/h]
                 self.bg_ch4_hr = self.bg_size * (1-self.bg_co2_frac) / 0.0224 # [mol/h]
                 self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
                 self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
                 self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
-                self.bg_price = 75 # [€/MWh]
+                self.price = 75 # [€/MWh]
+                self.ems = 50 # [kgCO2eq/MWh]
         elif scenario == "lrg":
             if time == 'st':
                 self.bg_size = 1500 # [Nm3/h]
@@ -59,14 +61,16 @@ class Biogas():
                 self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
                 self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
                 self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
-                self.bg_price = 50 # [€/MWh]
+                self.price = 50 # [€/MWh]
+                self.ems = 50 # [kgCO2eq/MWh]
             elif time == 'lt':
                 self.bg_size = 1500 # [Nm3/h]
                 self.bg_ch4_hr = self.bg_size * (1-self.bg_co2_frac) / 0.0224 # [mol/h]
                 self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
                 self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
                 self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
-                self.bg_price = 50 # [€/MWh]
+                self.price = 50 # [€/MWh]
+                self.ems = 50 # [kgCO2eq/MWh]
         
         # Biogas storage (short- and long-term?)
         self.bg_st_capex_cost = 7500 # [€/t] (biogas or biomethane?)
@@ -345,15 +349,6 @@ class Scenario():
     
     """
     # Class attributes (general parameters)
-    
-    # Biogas
-    # bg_flh = 8000 # [hrs/yr]
-    # bg_co2_frac = 0.37
-
-    # Emissions
-    bg_ems = 50 # [kgCO2eq/MWh]
-    diesel_ems = 2.7 # [kgCO2eq/l]
-
     # Techno-economics
     lifetime = 25 # [years]
     discount = 8 # [%]
@@ -469,7 +464,7 @@ class Scenario():
                 self.conversions[conv] = paths.Electrolysis(elz_tech, elz_mode, self.time_scen)
                 
             
-        # PUT FLEXIBILITY IN DISTRIBUTION BASED ON CONVERSION (HOW?)
+        # PUT FLEXIBILITY MODE(?) IN DISTRIBUTION BASED ON CONVERSION (HOW?)
         # Create distribution technologies (based on pathway or gas scenario)
         self.distributions = {}
         # if 
@@ -489,31 +484,45 @@ class Scenario():
         for use in self.end_use:
             # Heavy-duty road transport (assuming gaseous H2)
             if 'hdr' in use:
-                self.end_uses[use] = paths.Trucks(self.time_scen, self.diesel_ems, self.gas_scen, cac_mode)
+                self.end_uses[use] = paths.Trucks(self.time_scen, self.gas_scen, self.electricity, cac_mode)
             # Maritime transport
-            
+            if 'shp' in use:
+                self.end_uses[use] = paths.Shipping(self.time_scen, self.gas_scen, cac_mode)
             # Steel
             if 'stl' in use:
-                self.end_uses[use] = paths.Steel(self.gas_scen, cac_mode)
-                
+                self.end_uses[use] = paths.Steel(self.gas_scen, cac_mode)  
             # Ammonia
             if 'nh3' in use:
-                self.end_uses[use] = paths.Ammonia(self.time_scen, self.electricity, self.gas_scen, cac_mode)
-                
+                self.end_uses[use] = paths.Ammonia(self.time_scen, self.electricity, self.gas_scen, cac_mode)   
             # Methanol
             if 'meoh' in use:
                 self.end_uses[use] = paths.Methanol(self.time_scen, self.electricity, self.dac, self.gas_scen, cac_mode)
-            
             # Industrial heating
             # if 'ht' in use:
-                # self.end_uses[use] = paths.Heating(self.time_scen, self.gas_scen, cac_mode)
-                
+                # self.end_uses[use] = paths.Heating(self.time_scen, self.gas_scen, cac_mode)  
             # Electricity generation
             if 'pow' in use:
                 self.end_uses[use] = paths.Power(self.time_scen, self.gas_scen, cac_mode)
+            # Combined heat and power generation
+            if 'chp' in use:
+                self.end_uses[use] = paths.CHP(self.time_scen, self.gas_scen, self.carbon, cac_mode)
 
-                        
         
+        # Create alternative low-carbon technologies
+        self.alternatives = {}
+        # Electrolytic hydrogen (large-scale, on-site?)
+        # IMPLEMENT THESE IN COMPETITIVENESS FUNCTION!
+        self.alternatives['elz_h2'] = paths.Electrolysis(tech='pem', mode='alt', time=self.time_scen) # Create alternative class instance
+        self.alternatives['elz_h2'].operation(self.electricity, self.biogas) # Simulate operation
+        self.alternatives['elz_h2'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
+        self.alternatives['elz_h2'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
+        # E-methane based on electrolytic hydrogen, catalytic methanation and direct air capture
+        self.alternatives['e-ch4'] = paths.Methanation(tech='cat', co2='dac', elz='pem', mode='alt', time=self.time_scen, dac=self.dac)                        
+        self.alternatives['e-ch4'].operation(self.electricity, self.biogas) # Simulate operation
+        self.alternatives['e-ch4'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
+        self.alternatives['e-ch4'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
+
+
         # Calculate pathway cost and climate impact
         self.pathways = {}
         for conv_name, conv_cls in self.conversions.items():
@@ -532,9 +541,9 @@ class Scenario():
                     # Simulate conversion system operation
                     pw_conv.operation(self.electricity, self.biogas)
                     # Calculate conversion cost
-                    pw_conv.economics(self.biogas.bg_price, self.electricity.bg_st_days_base, self.biogas.bg_st_capex_cost, self.biogas.bg_st_opex_fix, self.lifetime, self.discount, self.carbon)
+                    pw_conv.economics(self.lifetime, self.discount, self.carbon)
                     # Calculate conversion climate impact
-                    pw_conv.emissions(self.electricity.ems, self.bg_ems, self.carbon)
+                    pw_conv.emissions(self.electricity.ems, self.carbon)
                     # Create a copy of distribution class for the specific pathway
                     pw_dist = copy.deepcopy(dist_cls)
                     # Calculate distribution cost
@@ -551,15 +560,17 @@ class Scenario():
                     # Calculate distributed LCOE and NCI
                     total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
                     total_nci =  pw_conv.prod_nci + pw_dist.dist_nci                    
-                    # Calculate carbon abatement cost for end use
+                    # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
                     pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff)
+                    pw_use.competitiveness(self.alternatives)
                     
                     # Storing pathway data
                     pathway = f"{conv_name}__{dist_name}__{use_name}"
                     self.pathways[pathway] = {
                         'LCOE': total_lcoe,
                         'NCI': total_nci,
-                        'CAC': pw_use.cac,
+                        'CAC': pw_use.pw_cac,
+                        'CAC per BG': pw_use.pw_cac_bg,
                         'Conversion': pw_conv,
                         'Distribution': pw_dist,
                         'End-use': pw_use
