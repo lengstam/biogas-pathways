@@ -24,8 +24,7 @@ How to use:
 
 """
 To do:
-     - Implement a KPI comparing costs to reference low-carbon system!
-         - Interesting question: at what carbon value are the equal?
+    - A method for determining the electricity and/or carbon price that makes biogas competitive compared to low-carbon alternatives?
 
 Comments:
     - WHY THE INTERNAL RANKING WITHIN THE SAME GAS DIFFER FOR DIFFERENT END-USES?
@@ -34,6 +33,7 @@ Comments:
     - Is CCS cost a possible reference cost?
         - Also for large-scale methane use?
         - E.g. ammonia and methanol production
+        - Reference low-carbon alternative perhaps?
     - Focus on energy carrier, not necessarily use, i.e. CH4 conversion to H2 at use site an option?
         - In some cases (e.g. ammonia, and partly methanol), CH4 essentially means on-site H2 production
         - Would need to combine CH4 distribution with H2 production and use?
@@ -77,6 +77,8 @@ Comments:
         - An option is to simply set a given LCOH in short and long term? But more complicated for e-CH4
         - Maybe the more interesting point would be to find LCOE/H above which we are competitive?
             - But that's obvious from conv+dist costs?
+    - Consider making DAC more detailed if it's going to play a role in alternative systems
+        - With it's own electricity consumption for example, since methanation w/ DAC is now not as affected by high prices as electrolysis
 """
 
 from itertools import product
@@ -105,7 +107,7 @@ conversion = ['upgr_as_base','meth_bio_bg_pem_base', 'meth_bio_bg_pem_flex','smr
 distribution = ['road_liq','road_cmp','grid_ext']
 
 # End-uses
-    # Transport: heavy-duty road (hdr), maritime shipping (shp)
+    # Transport: heavy-duty road (hdr), maritime shipping (shp), aviation? (avi)
     # Industry: heat (ht, not implemented!), steel (stl), ammonia/fertilizer (nh3), methanol (meoh)
     # Electricity: balancing/peak demand (pow), combined heat and power (chp)
     
@@ -157,7 +159,7 @@ for name, scen in scenarios.items():
             
 # Create dataframes per end-use
 results_cac = other.dict_to_df(opt_pw_cac, 'CAC')
-results_cac_bg = other.dict_to_df(opt_pw_cac_bg, 'CAC-BG')    
+results_cac_bg = other.dict_to_df(opt_pw_cac_bg, 'CAC-BG')
 
 """ Plotting """
 # Plot cost vs. emissions difference
@@ -166,9 +168,14 @@ pw_plot = ['shp'] # Define specific pathways to highlight
 plot.cost_ems(scenarios, scen_plot, pw_plot)
 
 # Carbon abatement cost comparison (include CAC substitution/difference as another marker?)
-scen_plot = ['lrg','h2','li','hgh','lng','st'] # Define specific scenario
+scen_plot = ['lrg','h2','li','low','lng','st'] # Define specific scenario
 eu_plot = ['hdr'] # Define specific end-use
 plot.cac_comp(scenarios, scen_plot, eu_plot)
+
+# Low-carbon alternative cost comparison (normalized y axis) (emission difference not considered, but negative emission income is)
+scen_plot = ['lrg','h2','li','low','lng','lt'] # Define specific scenario
+eu_plot = ['hdr'] # Define specific end-use
+plot.alt_comp(scenarios, scen_plot, eu_plot)
 
 # Plot cost breakdown for selected scenario/pathway
 scen_plot = ['lrg','h2','hi','hgh','lng','lt'] # Define scenario

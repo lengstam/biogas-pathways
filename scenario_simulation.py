@@ -511,7 +511,6 @@ class Scenario():
         # Create alternative low-carbon technologies
         self.alternatives = {}
         # Electrolytic hydrogen (large-scale, on-site?)
-        # IMPLEMENT THESE IN COMPETITIVENESS FUNCTION!
         self.alternatives['elz_h2'] = paths.Electrolysis(tech='pem', mode='alt', time=self.time_scen) # Create alternative class instance
         self.alternatives['elz_h2'].operation(self.electricity, self.biogas) # Simulate operation
         self.alternatives['elz_h2'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost

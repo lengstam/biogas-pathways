@@ -284,9 +284,9 @@ class Methanation():
         
         # CO2 parameters
         if co2 == 'bg': # Biogas
-            self.co2_cost = 0 # [€/tCO2]
+            self.co2_price = 0 # [€/tCO2]
         elif co2 == 'dac': # Direct air capture
-            self.co2_cost = dac.cost # [€/tCO2]
+            self.co2_price = dac.cost # [€/tCO2]
             # Need to find more accurate data/model this
         else:
             print(f"{co2} is not a valid CO2 source.")
@@ -338,6 +338,8 @@ class Methanation():
         self.gas_yr = self.gas_hr * self.flh # [kg/yr]
         self.reac_el_hr = self.el_dem * self.ch4_meth_hr * 1000 / 16 * 0.0224 # [kW]
         self.reac_el_yr = self.reac_el_hr * self.flh # [kWh/yr]
+        self.co2_hr = (self.biogas.bg_flh/self.flh) * self.biogas.bg_co2_hr * 44 / 1000 # [kg/hr]
+        self.co2_yr = self.co2_hr * self.flh # [kg/yr]
         # Electrolyzer operation
         self.biogas.meth_eff = self.eff
         self.elz.operation(elec, biogas)
@@ -377,13 +379,16 @@ class Methanation():
         self.bg_cost = self.biogas.bg_ch4_yr * 13.9 * self.biogas.price / 1000 # [€/yr]
         self.bg_st_capex = self.biogas.bg_st_capex_cost * self.bg_st_days * 24 * (self.biogas.bg_ch4_hr*16/0.63) / 1000000 # [€] Biogas storage CAPEX
         self.bg_st_opex = self.bg_st_capex * self.biogas.bg_st_opex_fix / 100 # [€/yr]
+        # CO2
+        self.co2_cost = self.co2_yr * self.co2_price / 1000 # [€/yr]
         # LCOE
-        self.prod_lcoe = kpi.lcoe(energy=self.gas_yr*13.9/1000, capex=self.reac_capex+self.bg_st_capex+self.elz.capex, opex=self.reac_opex_tot+self.bg_cost+self.bg_st_opex+self.elz.opex_tot, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
-        self.prod_lcom = kpi.lcoe(energy=self.gas_yr, capex=self.reac_capex+self.bg_st_capex+self.elz.capex, opex=self.reac_opex_tot+self.bg_cost+self.bg_st_opex+self.elz.opex_tot, income=0, lt=lifetime, dr=discount/100) # [€/kgCH4]
+        self.prod_lcoe = kpi.lcoe(energy=self.gas_yr*13.9/1000, capex=self.reac_capex+self.bg_st_capex+self.elz.capex, opex=self.reac_opex_tot+self.bg_cost+self.bg_st_opex+self.elz.opex_tot+self.co2_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
+        self.prod_lcom = kpi.lcoe(energy=self.gas_yr, capex=self.reac_capex+self.bg_st_capex+self.elz.capex, opex=self.reac_opex_tot+self.bg_cost+self.bg_st_opex+self.elz.opex_tot+self.co2_cost, income=0, lt=lifetime, dr=discount/100) # [€/kgCH4]
         # LCOE breakdown
         self.lcoe_bg = kpi.lcoe(energy=self.gas_yr*13.9/1000, capex=self.bg_st_capex, opex=self.bg_cost+self.bg_st_opex, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
         self.lcoe_tech = kpi.lcoe(energy=self.gas_yr*13.9/1000, capex=self.reac_capex+self.elz.capex, opex=self.reac_opex+self.elz.opex, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
         self.lcoe_el = kpi.lcoe(energy=self.gas_yr*13.9/1000, capex=0, opex=self.reac_el_cost+self.elz.el_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
+        self.lcoe_co2 = kpi.lcoe(energy=self.gas_yr*13.9/1000, capex=0, opex=self.co2_cost, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
         self.lcoe_cdr = kpi.lcoe(energy=self.gas_yr*13.9/1000, capex=0, opex=0, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
         self.lcoe_cdr_neg = kpi.lcoe(energy=self.gas_yr*13.9/1000, capex=0, opex=0, income=0, lt=lifetime, dr=discount/100) # [€/MWh]
         
@@ -1697,7 +1702,7 @@ class Trucks():
         self.diesel_nci = self.diesel_fuel_ems / self.truck_distance # [kgCO2eq/km]
         # Total cost of ownership
         self.diesel_truck_opex_cost = self.ice_truck_capex * self.ice_truck_opex / 100 # [€/yr]
-        self.diesel_truck_cost = kpi.lcoe(self.truck_distance, self.ice_truck_capex, self.diesel_fuel_cost_yr+self.diesel_truck_opex_cost, 0, self.truck_lifetime, self.discount/1000) # [€/km]
+        self.ref_cost = kpi.lcoe(self.truck_distance, self.ice_truck_capex, self.diesel_fuel_cost_yr+self.diesel_truck_opex_cost, 0, self.truck_lifetime, self.discount/1000) # [€/km]
         # Alternatives
         if gas_type == 'ch4': # Methane
             # Refuelling station
@@ -1713,7 +1718,7 @@ class Trucks():
             self.ch4_truck_opex_cost = self.ch4_truck_capex * self.ch4_truck_opex / 100 # [€/yr]
             self.ch4_cost = kpi.lcoe(self.truck_distance, self.ch4_truck_capex, self.ch4_fuel_cost_yr+self.ch4_truck_opex_cost, 0, self.truck_lifetime, self.discount/100) # [€/km]
             # Difference
-            self.d_cost = (self.ch4_cost - self.diesel_truck_cost) # [€/km]
+            self.d_cost = (self.ch4_cost - self.ref_cost) # [€/km]
             self.d_ems = (self.diesel_nci - self.ch4_nci) / 1000 # [tCO2eq/km]
             self.d_cost_mwh = self.d_cost / (self.ch4_cons/100/1000) # [€/MWh]
             self.d_ems_mwh = self.d_ems / (self.ch4_cons/100/1000) # [tCO2eq/MWh]
@@ -1735,7 +1740,7 @@ class Trucks():
             self.h2_truck_opex_cost = self.h2_truck_capex * self.h2_truck_opex / 100 # [€/yr]
             self.h2_cost = kpi.lcoe(self.truck_distance, self.h2_truck_capex, self.h2_fuel_cost_yr+self.h2_truck_opex_cost, 0, self.truck_lifetime, self.discount/100) # [€/km]
             # Difference
-            self.d_cost = (self.h2_cost - self.diesel_truck_cost) # [€/km]
+            self.d_cost = (self.h2_cost - self.ref_cost) # [€/km]
             self.d_ems = (self.diesel_nci - self.h2_nci) / 1000 # [tCO2eq/km]
             self.d_cost_mwh = self.d_cost / (self.h2_cons/100/1000) # [€/MWh]
             self.d_ems_mwh = self.d_ems / (self.h2_cons/100/1000) # [tCO2eq/MWh]
@@ -1755,7 +1760,7 @@ class Trucks():
             self.bev_truck_opex_cost = self.bev_truck_capex * self.bev_truck_opex / 100 # [€/yr]
             self.bev_cost = kpi.lcoe(self.truck_distance, self.bev_truck_capex, self.el_fuel_cost_yr+self.bev_truck_opex_cost, 0, self.truck_lifetime, self.discount/100) # [€/km]
             # Difference
-            self.d_cost = (self.bev_cost - self.diesel_truck_cost) # [€/km]
+            self.d_cost = (self.bev_cost - self.ref_cost) # [€/km]
             self.d_ems = (self.diesel_nci - self.bev_nci) / 1000 # [tCO2eq/km]
             self.d_cost_mwh = self.d_cost / (self.el_cons/100/1000) # [€/MWh]
             self.d_ems_mwh = self.d_ems / (self.el_cons/100/1000) # [tCO2eq/MWh]
@@ -1789,7 +1794,7 @@ class Trucks():
         self.pw_d_cost = self.d_cost
         self.pw_d_ems = self.d_ems
         # Battery electric alternative
-        self.carbon_abatement('el', self.elec.price_base, self.elec.ems, 0)
+        self.carbon_abatement('el', self.elec.price_base, self.elec.ems, 1)
         self.alt_cost_el = self.bev_cost # [€/km]
         self.alt_nci_el = self.bev_nci # [kgCO2eq/km]
         self.alt_cac_el = self.cac # [€/tCO2eq]
@@ -1801,8 +1806,29 @@ class Trucks():
         self.alt_ems_diff_el = (self.pw_d_ems - self.alt_d_ems_el) * 1000 # [kgCO2eq/km] Determine emission difference
         self.alt_sub_el = self.alt_cost_diff_el / (self.alt_ems_diff_el/1000) # [€/tCO2eq]
         # Electrolytic hydrogen
-        
+        self.carbon_abatement('h2', alts['elz_h2'].prod_lcoe, alts['elz_h2'].prod_nci, 1)
+        self.alt_cost_elz = self.h2_cost # [€/km]
+        self.alt_nci_elz = self.h2_nci # [kgCO2eq/km]
+        self.alt_cac_elz = self.cac # [€/tCO2eq]
+        self.alt_d_cost_elz = self.d_cost # [€/km]
+        self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
+        self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_elz = self.alt_cost_diff_elz / (self.alt_ems_diff_elz/1000) # [€/tCO2eq]
         # Synthetic methane
+        self.carbon_abatement('ch4', alts['e-ch4'].prod_lcoe, alts['e-ch4'].prod_nci, 1)
+        self.alt_cost_meth = self.ch4_cost # [€/km]
+        self.alt_nci_meth = self.ch4_nci # [kgCO2eq/km]
+        self.alt_cac_meth = self.cac # [€/tCO2eq]
+        self.alt_d_cost_meth = self.d_cost # [€/km]
+        self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
+        self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_meth = self.alt_cost_diff_meth / (self.alt_ems_diff_meth/1000) # [€/tCO2eq]
 
 
 class Shipping():
@@ -1964,6 +1990,42 @@ class Shipping():
         self.pw_cac_bg = self.cac_bg
         self.pw_d_cost = self.d_cost
         self.pw_d_ems = self.d_ems
+        # Battery electric alternative (is this an option?)
+        # self.carbon_abatement('el', self.elec.price_base, self.elec.ems, 1)
+        # self.alt_cost_el = self.bev_cost # [€/km]
+        # self.alt_nci_el = self.bev_nci # [kgCO2eq/km]
+        # self.alt_cac_el = self.cac # [€/tCO2eq]
+        # self.alt_d_cost_el = self.d_cost # [€/km]
+        # self.alt_d_ems_el = self.d_ems # [tCO2eq/km]
+        # self.alt_cac_diff_el = self.pw_cac - self.alt_cac_el # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        # self.alt_cost_diff_el = self.pw_d_cost - self.alt_d_cost_el # [€/km] Determine TCO difference
+        # self.alt_cost_diff_rel_el = (self.alt_cost_diff_el / self.alt_d_cost_el) * 100 # [%]
+        # self.alt_ems_diff_el = (self.pw_d_ems - self.alt_d_ems_el) * 1000 # [kgCO2eq/km] Determine emission difference
+        # self.alt_sub_el = self.alt_cost_diff_el / (self.alt_ems_diff_el/1000) # [€/tCO2eq]
+        # Electrolytic hydrogen
+        self.carbon_abatement('h2', alts['elz_h2'].prod_lcoe, alts['elz_h2'].prod_nci, 1)
+        self.alt_cost_elz = self.h2_cost # [€/km]
+        self.alt_nci_elz = self.h2_nci # [kgCO2eq/km]
+        self.alt_cac_elz = self.cac # [€/tCO2eq]
+        self.alt_d_cost_elz = self.d_cost # [€/km]
+        self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
+        self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_elz = self.alt_cost_diff_elz / (self.alt_ems_diff_elz/1000) # [€/tCO2eq]
+        # Synthetic methane
+        self.carbon_abatement('ch4', alts['e-ch4'].prod_lcoe, alts['e-ch4'].prod_nci, 1)
+        self.alt_cost_meth = self.ch4_cost # [€/km]
+        self.alt_nci_meth = self.ch4_nci # [kgCO2eq/km]
+        self.alt_cac_meth = self.cac # [€/tCO2eq]
+        self.alt_d_cost_meth = self.d_cost # [€/km]
+        self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
+        self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_meth = self.alt_cost_diff_meth / (self.alt_ems_diff_meth/1000) # [€/tCO2eq]
 
         
 class Steel():
@@ -2076,6 +2138,42 @@ class Steel():
         self.pw_cac_bg = self.cac_bg
         self.pw_d_cost = self.d_cost
         self.pw_d_ems = self.d_ems
+        # Direct electrification alternative (not an option)
+        # self.carbon_abatement('el', self.elec.price_base, self.elec.ems, 1)
+        # self.alt_cost_el = self.bev_cost # [€/km]
+        # self.alt_nci_el = self.bev_nci # [kgCO2eq/km]
+        # self.alt_cac_el = self.cac # [€/tCO2eq]
+        # self.alt_d_cost_el = self.d_cost # [€/km]
+        # self.alt_d_ems_el = self.d_ems # [tCO2eq/km]
+        # self.alt_cac_diff_el = self.pw_cac - self.alt_cac_el # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        # self.alt_cost_diff_el = self.pw_d_cost - self.alt_d_cost_el # [€/km] Determine TCO difference
+        # self.alt_cost_diff_rel_el = (self.alt_cost_diff_el / self.alt_d_cost_el) * 100 # [%]
+        # self.alt_ems_diff_el = (self.pw_d_ems - self.alt_d_ems_el) * 1000 # [kgCO2eq/km] Determine emission difference
+        # self.alt_sub_el = self.alt_cost_diff_el / (self.alt_ems_diff_el/1000) # [€/tCO2eq]
+        # Electrolytic hydrogen
+        self.carbon_abatement('h2', alts['elz_h2'].prod_lcoe, alts['elz_h2'].prod_nci, 1)
+        self.alt_cost_elz = self.h2_cost # [€/km]
+        self.alt_nci_elz = self.h2_nci # [kgCO2eq/km]
+        self.alt_cac_elz = self.cac # [€/tCO2eq]
+        self.alt_d_cost_elz = self.d_cost # [€/km]
+        self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
+        self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_elz = self.alt_cost_diff_elz / (self.alt_ems_diff_elz/1000) # [€/tCO2eq]
+        # Synthetic methane
+        self.carbon_abatement('ch4', alts['e-ch4'].prod_lcoe, alts['e-ch4'].prod_nci, 1)
+        self.alt_cost_meth = self.ch4_cost # [€/km]
+        self.alt_nci_meth = self.ch4_nci # [kgCO2eq/km]
+        self.alt_cac_meth = self.cac # [€/tCO2eq]
+        self.alt_d_cost_meth = self.d_cost # [€/km]
+        self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
+        self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_meth = self.alt_cost_diff_meth / (self.alt_ems_diff_meth/1000) # [€/tCO2eq]
 
 
 class Ammonia():
@@ -2229,6 +2327,42 @@ class Ammonia():
         self.pw_cac_bg = self.cac_bg
         self.pw_d_cost = self.d_cost
         self.pw_d_ems = self.d_ems
+        # Direct electrification alternative (not an option)
+        # self.carbon_abatement('el', self.elec.price_base, self.elec.ems, 1)
+        # self.alt_cost_el = self.bev_cost # [€/km]
+        # self.alt_nci_el = self.bev_nci # [kgCO2eq/km]
+        # self.alt_cac_el = self.cac # [€/tCO2eq]
+        # self.alt_d_cost_el = self.d_cost # [€/km]
+        # self.alt_d_ems_el = self.d_ems # [tCO2eq/km]
+        # self.alt_cac_diff_el = self.pw_cac - self.alt_cac_el # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        # self.alt_cost_diff_el = self.pw_d_cost - self.alt_d_cost_el # [€/km] Determine TCO difference
+        # self.alt_cost_diff_rel_el = (self.alt_cost_diff_el / self.alt_d_cost_el) * 100 # [%]
+        # self.alt_ems_diff_el = (self.pw_d_ems - self.alt_d_ems_el) * 1000 # [kgCO2eq/km] Determine emission difference
+        # self.alt_sub_el = self.alt_cost_diff_el / (self.alt_ems_diff_el/1000) # [€/tCO2eq]
+        # Electrolytic hydrogen
+        self.carbon_abatement('h2', alts['elz_h2'].prod_lcoe, alts['elz_h2'].prod_nci, 1)
+        self.alt_cost_elz = self.h2_cost # [€/km]
+        self.alt_nci_elz = self.h2_nci # [kgCO2eq/km]
+        self.alt_cac_elz = self.cac # [€/tCO2eq]
+        self.alt_d_cost_elz = self.d_cost # [€/km]
+        self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
+        self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_elz = self.alt_cost_diff_elz / (self.alt_ems_diff_elz/1000) # [€/tCO2eq]
+        # Synthetic methane
+        self.carbon_abatement('ch4', alts['e-ch4'].prod_lcoe, alts['e-ch4'].prod_nci, 1)
+        self.alt_cost_meth = self.ch4_cost # [€/km]
+        self.alt_nci_meth = self.ch4_nci # [kgCO2eq/km]
+        self.alt_cac_meth = self.cac # [€/tCO2eq]
+        self.alt_d_cost_meth = self.d_cost # [€/km]
+        self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
+        self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_meth = self.alt_cost_diff_meth / (self.alt_ems_diff_meth/1000) # [€/tCO2eq]
 
 
 class Methanol():
@@ -2387,6 +2521,42 @@ class Methanol():
         self.pw_cac_bg = self.cac_bg
         self.pw_d_cost = self.d_cost
         self.pw_d_ems = self.d_ems
+        # Direct electrification alternative (Not an option)
+        # self.carbon_abatement('el', self.elec.price_base, self.elec.ems, 1)
+        # self.alt_cost_el = self.bev_cost # [€/km]
+        # self.alt_nci_el = self.bev_nci # [kgCO2eq/km]
+        # self.alt_cac_el = self.cac # [€/tCO2eq]
+        # self.alt_d_cost_el = self.d_cost # [€/km]
+        # self.alt_d_ems_el = self.d_ems # [tCO2eq/km]
+        # self.alt_cac_diff_el = self.pw_cac - self.alt_cac_el # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        # self.alt_cost_diff_el = self.pw_d_cost - self.alt_d_cost_el # [€/km] Determine TCO difference
+        # self.alt_cost_diff_rel_el = (self.alt_cost_diff_el / self.alt_d_cost_el) * 100 # [%]
+        # self.alt_ems_diff_el = (self.pw_d_ems - self.alt_d_ems_el) * 1000 # [kgCO2eq/km] Determine emission difference
+        # self.alt_sub_el = self.alt_cost_diff_el / (self.alt_ems_diff_el/1000) # [€/tCO2eq]
+        # Electrolytic hydrogen
+        self.carbon_abatement('h2', alts['elz_h2'].prod_lcoe, alts['elz_h2'].prod_nci, 1)
+        self.alt_cost_elz = self.h2_cost # [€/km]
+        self.alt_nci_elz = self.h2_nci # [kgCO2eq/km]
+        self.alt_cac_elz = self.cac # [€/tCO2eq]
+        self.alt_d_cost_elz = self.d_cost # [€/km]
+        self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
+        self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_elz = self.alt_cost_diff_elz / (self.alt_ems_diff_elz/1000) # [€/tCO2eq]
+        # Synthetic methane
+        self.carbon_abatement('ch4', alts['e-ch4'].prod_lcoe, alts['e-ch4'].prod_nci, 1)
+        self.alt_cost_meth = self.ch4_cost # [€/km]
+        self.alt_nci_meth = self.ch4_nci # [kgCO2eq/km]
+        self.alt_cac_meth = self.cac # [€/tCO2eq]
+        self.alt_d_cost_meth = self.d_cost # [€/km]
+        self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
+        self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_meth = self.alt_cost_diff_meth / (self.alt_ems_diff_meth/1000) # [€/tCO2eq]
         
         
 class Power():
@@ -2532,6 +2702,42 @@ class Power():
         self.pw_cac_bg = self.cac_bg
         self.pw_d_cost = self.d_cost
         self.pw_d_ems = self.d_ems
+        # Battery alternative (is this an option?)
+        # self.carbon_abatement('el', self.elec.price_base, self.elec.ems, 1)
+        # self.alt_cost_el = self.bev_cost # [€/km]
+        # self.alt_nci_el = self.bev_nci # [kgCO2eq/km]
+        # self.alt_cac_el = self.cac # [€/tCO2eq]
+        # self.alt_d_cost_el = self.d_cost # [€/km]
+        # self.alt_d_ems_el = self.d_ems # [tCO2eq/km]
+        # self.alt_cac_diff_el = self.pw_cac - self.alt_cac_el # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        # self.alt_cost_diff_el = self.pw_d_cost - self.alt_d_cost_el # [€/km] Determine TCO difference
+        # self.alt_cost_diff_rel_el = (self.alt_cost_diff_el / self.alt_d_cost_el) * 100 # [%]
+        # self.alt_ems_diff_el = (self.pw_d_ems - self.alt_d_ems_el) * 1000 # [kgCO2eq/km] Determine emission difference
+        # self.alt_sub_el = self.alt_cost_diff_el / (self.alt_ems_diff_el/1000) # [€/tCO2eq]
+        # Electrolytic hydrogen
+        self.carbon_abatement('h2', alts['elz_h2'].prod_lcoe, alts['elz_h2'].prod_nci, 1)
+        self.alt_cost_elz = self.h2_cost # [€/km]
+        self.alt_nci_elz = self.h2_nci # [kgCO2eq/km]
+        self.alt_cac_elz = self.cac # [€/tCO2eq]
+        self.alt_d_cost_elz = self.d_cost # [€/km]
+        self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
+        self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_elz = self.alt_cost_diff_elz / (self.alt_ems_diff_elz/1000) # [€/tCO2eq]
+        # Synthetic methane
+        self.carbon_abatement('ch4', alts['e-ch4'].prod_lcoe, alts['e-ch4'].prod_nci, 1)
+        self.alt_cost_meth = self.ch4_cost # [€/km]
+        self.alt_nci_meth = self.ch4_nci # [kgCO2eq/km]
+        self.alt_cac_meth = self.cac # [€/tCO2eq]
+        self.alt_d_cost_meth = self.d_cost # [€/km]
+        self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
+        self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_meth = self.alt_cost_diff_meth / (self.alt_ems_diff_meth/1000) # [€/tCO2eq]
             
         
 class CHP():
@@ -2761,6 +2967,42 @@ class CHP():
         self.pw_cac_bg = self.cac_bg
         self.pw_d_cost = self.d_cost
         self.pw_d_ems = self.d_ems
+        # Battery alternative (not an option)
+        # self.carbon_abatement('el', self.elec.price_base, self.elec.ems, 1)
+        # self.alt_cost_el = self.bev_cost # [€/km]
+        # self.alt_nci_el = self.bev_nci # [kgCO2eq/km]
+        # self.alt_cac_el = self.cac # [€/tCO2eq]
+        # self.alt_d_cost_el = self.d_cost # [€/km]
+        # self.alt_d_ems_el = self.d_ems # [tCO2eq/km]
+        # self.alt_cac_diff_el = self.pw_cac - self.alt_cac_el # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        # self.alt_cost_diff_el = self.pw_d_cost - self.alt_d_cost_el # [€/km] Determine TCO difference
+        # self.alt_cost_diff_rel_el = (self.alt_cost_diff_el / self.alt_d_cost_el) * 100 # [%]
+        # self.alt_ems_diff_el = (self.pw_d_ems - self.alt_d_ems_el) * 1000 # [kgCO2eq/km] Determine emission difference
+        # self.alt_sub_el = self.alt_cost_diff_el / (self.alt_ems_diff_el/1000) # [€/tCO2eq]
+        # Electrolytic hydrogen
+        self.carbon_abatement('h2', alts['elz_h2'].prod_lcoe, alts['elz_h2'].prod_nci, 1)
+        self.alt_cost_elz = self.h2_cost # [€/km]
+        self.alt_nci_elz = self.h2_nci # [kgCO2eq/km]
+        self.alt_cac_elz = self.cac # [€/tCO2eq]
+        self.alt_d_cost_elz = self.d_cost # [€/km]
+        self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
+        self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_elz = self.alt_cost_diff_elz / (self.alt_ems_diff_elz/1000) # [€/tCO2eq]
+        # Synthetic methane
+        self.carbon_abatement('ch4', alts['e-ch4'].prod_lcoe, alts['e-ch4'].prod_nci, 1)
+        self.alt_cost_meth = self.ch4_cost # [€/km]
+        self.alt_nci_meth = self.ch4_nci # [kgCO2eq/km]
+        self.alt_cac_meth = self.cac # [€/tCO2eq]
+        self.alt_d_cost_meth = self.d_cost # [€/km]
+        self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
+        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
+        self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
+        self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
+        self.alt_sub_meth = self.alt_cost_diff_meth / (self.alt_ems_diff_meth/1000) # [€/tCO2eq]
         
 
 

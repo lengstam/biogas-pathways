@@ -61,6 +61,66 @@ def cac_comp(scenarios, scen_plot, eu_plot):
     ax.set_ylim(-200,500)
     ax.set_ylabel('Carbon abatement cost [€/tCO2eq]')
     plt.show()
+
+
+def alt_comp(scenarios, scen_plot, eu_plot):
+    """
+    """
+    pw_data = []
+    ref_data = []
+    elz_data = []
+    meth_data = []
+    el_data = []
+    label = []
+    colors = []
+    width = 0.6
+    counter = 0
+    fig, ax = plt.subplots()
+    # plt.axhline(0, color='gray')
+    for scen in scenarios:
+        for pw in scenarios[scen].pathways:
+            if all(x in scenarios[scen].full_scenario for x in scen_plot):
+                if all(x in pw for x in eu_plot):
+                    label_name = pw.split('__')[0].split('_')[0] + '_' + pw.split('__')[0].split('_')[1] + '_' + pw.split('__')[0].split('_')[-1]
+                    label.append(label_name)
+                    if 'meth' in label_name or 'upgr' in label_name:
+                        colors.append('forestgreen')
+                    else:
+                        colors.append('steelblue')
+                    # Normalize values
+                    if counter == 0:
+                        norm = scenarios[scen].pathways[pw]['End-use'].pw_cost * 3
+                    counter += 1
+                    # Save end-use cost data for main pathway and alternatives
+                    pw_data.append(scenarios[scen].pathways[pw]['End-use'].pw_cost/norm)
+                    ref_data.append(scenarios[scen].pathways[pw]['End-use'].ref_cost/norm)
+                    if hasattr(scenarios[scen].pathways[pw]['End-use'], 'alt_cost_elz'):
+                        elz_data.append(scenarios[scen].pathways[pw]['End-use'].alt_cost_elz/norm)
+                    else:
+                        elz_data.append(None)
+                    if hasattr(scenarios[scen].pathways[pw]['End-use'], 'alt_cost_meth'):
+                        meth_data.append(scenarios[scen].pathways[pw]['End-use'].alt_cost_meth/norm)
+                    else:
+                        elz_data.append(None)
+                    if hasattr(scenarios[scen].pathways[pw]['End-use'], 'alt_cost_el'):
+                        el_data.append(scenarios[scen].pathways[pw]['End-use'].alt_cost_el/norm)
+                    else:
+                        elz_data.append(None)
+    ax.bar(label, pw_data, width=width, color=colors)
+    plt.axhline(ref_data[0], ls='-', color='k', label='Fossil reference')
+    if el_data:
+        plt.axhline(el_data[0], ls=':', color='gold', label='Electrification')
+    if elz_data:
+        plt.axhline(elz_data[0], ls='-', color='lightseagreen', label='Electrolytic H2')
+    if meth_data:
+        plt.axhline(meth_data[0], ls='--', color='orange', label='e-methane')
+    # ax.plot(label, elz_data, color='k', ls='-', color='', label='Electrolytic H2')
+    # ax.plot(label, meth_data, color='k', ls='--', color='', label='e-methane')
+    # ax.plot(label, el_data, color='k', ls=':', color='gold', label='Electrification')
+    plt.legend()
+    ax.set_ylim(0,1)
+    ax.set_ylabel('End-use cost [normalized]')
+    plt.show()
     
     
 def breakdown(scenarios, scen_plot, pw_plot):
