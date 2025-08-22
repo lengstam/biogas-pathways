@@ -528,7 +528,7 @@ class Scenario():
             for dist_name, dist_cls in self.distributions.items():
                 for use_name, use_cls in self.end_uses.items():
                     # Skip infeasible pathway combinations
-                    if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated regardless
+                    if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated
                         continue
                     # Skip distribution pathways due to gas scenario
                     if conv_cls.gas_type == 'ch4' and dist_name not in self.gas.ch4_dist:
@@ -562,14 +562,20 @@ class Scenario():
                     # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
                     pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff)
                     pw_use.competitiveness(self.alternatives)
-                    
-                    # Storing pathway data
+                    # Store pathway data
                     pathway = f"{conv_name}__{dist_name}__{use_name}"
                     self.pathways[pathway] = {
                         'LCOE': total_lcoe,
                         'NCI': total_nci,
                         'CAC': pw_use.pw_cac,
                         'CAC per BG': pw_use.pw_cac_bg,
+                        'BCMP': pw_use.pw_d_ems_bg,
+                        'a-CAC (EL)': pw_use.acacs[0],
+                        'a-CAC (e-H2)': pw_use.acacs[1],
+                        'a-CAC (e-CH4)': pw_use.acacs[2],
+                        'BCI (EL)': pw_use.bci[0],
+                        'BCI (e-H2)': pw_use.bci[1],
+                        'BCI (e-CH4)': pw_use.bci[2],
                         'Conversion': pw_conv,
                         'Distribution': pw_dist,
                         'End-use': pw_use

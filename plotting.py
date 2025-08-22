@@ -19,18 +19,42 @@ def cost_ems(scenarios, scen_plot, pw_plot):
         for pw in scenarios[scen].pathways:
             if all(x in scenarios[scen].full_scenario for x in scen_plot) and (scen_plot or pw_plot):
                 if all(x in pw for x in pw_plot) and (scen_plot or pw_plot):
-                    plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems_bg, scenarios[scen].pathways[pw]['End-use'].d_cost_bg, marker='o', color='red', markersize=7)
+                    plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['End-use'].pw_d_cost_bg, marker='o', color='red', markersize=7)
             # Define gas
             if 'upgr' in pw or 'meth' in pw:
                 color = 'forestgreen'
             elif 'smr' in pw or 'mp' in pw:
                 color = 'steelblue'
             # Plot
-            plt.plot(-scenarios[scen].pathways[pw]['End-use'].d_ems_bg, scenarios[scen].pathways[pw]['End-use'].d_cost_bg, marker='o', color=color, markersize=5)
+            plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['End-use'].pw_d_cost_bg, marker='o', color=color, markersize=5)
     plt.xlim(-1,0)
     plt.ylim(-250,500)
     plt.xlabel('Carbon abatement [tCO2eq/MWh biogas]')
     plt.ylabel('Cost difference [€/MWh biogas]')
+    plt.show()
+    
+
+def cac_ems(scenarios, scen_plot, pw_plot):
+    """
+    """
+    fig = plt.subplots()
+    plt.axhline(0, color='gray')
+    for scen in scenarios:
+        for pw in scenarios[scen].pathways:
+            if all(x in scenarios[scen].full_scenario for x in scen_plot) and (scen_plot or pw_plot):
+                if all(x in pw for x in pw_plot) and (scen_plot or pw_plot):
+                    plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['CAC'], marker='o', color='red', markersize=7)
+            # Define gas
+            if 'upgr' in pw or 'meth' in pw:
+                color = 'forestgreen'
+            elif 'smr' in pw or 'mp' in pw:
+                color = 'steelblue'
+            # Plot
+            plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['CAC'], marker='o', color=color, markersize=5)
+    plt.xlim(-1,0)
+    plt.ylim(-250,500)
+    plt.xlabel('Biogas climate mitigation potential [tCO2eq/MWh biogas]')
+    plt.ylabel('Cost abatement cost [€/tCO2eq]')
     plt.show()
     
     

@@ -79,6 +79,14 @@ Comments:
             - But that's obvious from conv+dist costs?
     - Consider making DAC more detailed if it's going to play a role in alternative systems
         - With it's own electricity consumption for example, since methanation w/ DAC is now not as affected by high prices as electrolysis
+    - Post-conversion storage only necessary for road distribution? Or is it at all?
+    - Problem with a-CAC: methanation often has higher emissions than alternatives, leading to large negative values.
+        - Solution: manually chack whether emissions are larger and assign a very high positive value instead!
+        - There is still the case when it is cheaper but has only slightly higher emissions, typical negative CAC issue.
+            - Have to simply see which have negative CAC and determine manually!
+    - BCI: methanation can be cheapest, but not lowest emissions and thus higher CAC
+        - Solution: base emission reduction on biogas input???
+        - Or something about system excpansion/credits for extra production?
 """
 
 from itertools import product
@@ -98,7 +106,7 @@ import pandas as pd
 
 # Consider creating a separate list, and overall run, for the reference technologies?
 # Consider including operational flexibility as part of the conversion technologies instead of backgroud system!
-conversion = ['upgr_as_base','meth_bio_bg_pem_base', 'meth_bio_bg_pem_flex','smr_gf_bg_base','smr_el_bm_base', 'smr_el_bm_flex','mp_pla_base', 'mp_pla_flex']
+conversion = ['upgr_as_base','meth_bio_bg_pem_base', 'meth_bio_bg_pem_flex','smr_gf_bg_base','smr_el_bg_base', 'smr_el_bg_flex','mp_pla_base', 'mp_pla_flex']
 
 # Distribution technologies (to be implemented as part of gas infrastructure scenarios)
     # Road: compressed gas (road_cmp), liquefied gas (road_liq)
@@ -111,19 +119,19 @@ distribution = ['road_liq','road_cmp','grid_ext']
     # Industry: heat (ht, not implemented!), steel (stl), ammonia/fertilizer (nh3), methanol (meoh)
     # Electricity: balancing/peak demand (pow), combined heat and power (chp)
     
-end_use = ['hdr','stl','nh3','meoh','pow','shp']#,'chp']
+end_use = ['hdr','nh3','meoh','pow','shp']#,'chp','stl']
 
 """ Defining background system scenarios """
 # Biogas: small-scale (sml), large-scale (lrg)
 biogas = ['sml','lrg']
 # Gas: methane-based (ch4), hydrogen-based (h2), no grid (nan) methane as hydrogen carrier (ch4-h2; not implemented)
-gas = ['ch4','h2','nan']
+gas = ['ch4','h2']
 # Electricity: low intermittency (li), high intermittency (hi) (currently only low/high prices)
 el = ['li','hi']
 # Carbon: less developed low value (low), more developed high value (high)
 carbon = ['low','hgh']
 # Location/distance: on-site (ons), short (srt), long (lng) [for on-site, is some transport there needed? either gas or substrate?]
-distance = ['ons','srt','lng']
+distance = ['lng']
 # Time: short-term (st), mid-term (mt), long-term (lt)
 time = ['st','lt']
 
@@ -134,6 +142,13 @@ scenarios = {f"S{i}": Scenario(f"Scenario {i}", *scen, conversion, distribution,
 # Create dataframes for optimal pathway storage {scenario: {end-use: (pathway, KPI)}}
 opt_pw_cac = {} # Optimum based on CAC
 opt_pw_cac_bg = {} # Optimum based on NCI
+opt_pw_bcmp = {} # Optimum based on BCMP
+opt_pw_bci_el = {} # Optimum based on BCI
+opt_pw_bci_elz = {} # Optimum based on BCI
+opt_pw_bci_meth = {} # Optimum based on BCI
+opt_pw_acac_el = {} # Optimum based on a-CAC
+opt_pw_acac_elz = {} # Optimum based on a-CAC
+opt_pw_acac_meth = {} # Optimum based on a-CAC
 
 """ Analysis """
 # Run simulation
@@ -143,7 +158,14 @@ for name, scen in scenarios.items():
     # Save scenario descriptions
     opt_pw_cac[scen.describe()] = {}
     opt_pw_cac_bg[scen.describe()] = {}
-    # Extract best pathway for each end-use and scenario
+    opt_pw_bcmp[scen.describe()] = {}
+    opt_pw_bci_el[scen.describe()] = {}
+    opt_pw_bci_elz[scen.describe()] = {}
+    opt_pw_bci_meth[scen.describe()] = {}
+    opt_pw_acac_el[scen.describe()] = {}
+    opt_pw_acac_elz[scen.describe()] = {}
+    opt_pw_acac_meth[scen.describe()] = {}
+    # Extract best pathway for each end-use, scenario and KPI (make a function for this in kpis.py?)
     for path, kpis in scen.pathways.items():
         end_use = path.split('__')[2] # Define end-use
         # CAC analysis 
@@ -153,22 +175,65 @@ for name, scen in scenarios.items():
             opt_pw_cac[scen.describe()][end_use] = (path, cac)
         # CAC-BG analysis (replace with other KPI?)
         cac_bg = kpis.get('CAC per BG') # Store NCI
-        min_cac_bg = opt_pw_cac_bg[scen.describe()].get(end_use) # Current minimum NCI
+        min_cac_bg = opt_pw_cac_bg[scen.describe()].get(end_use) # Current minimum CAC_BG
         if min_cac_bg is None or cac_bg < min_cac_bg[1]:
             opt_pw_cac_bg[scen.describe()][end_use] = (path, cac_bg)
+        # BCMP analysis
+        bcmp = kpis.get('BCMP') # Store NCI
+        max_bcmp = opt_pw_bcmp[scen.describe()].get(end_use) # Current maximum BCMP
+        if max_bcmp is None or bcmp > max_bcmp[1]:
+            opt_pw_bcmp[scen.describe()][end_use] = (path, bcmp)
+        # BCI analysis
+        bci_el = kpis.get('BCI (EL)') # Store NCI
+        bci_elz = kpis.get('BCI (e-H2)') # Store NCI
+        bci_meth = kpis.get('BCI (e-CH4)') # Store NCI
+        min_bci_el = opt_pw_bci_el[scen.describe()].get(end_use) # Current minimum BCI
+        if bci_el is not None and (min_bci_el is None or bci_el < min_bci_el[1]):
+            opt_pw_bci_el[scen.describe()][end_use] = (path, bci_el)
+        min_bci_elz = opt_pw_bci_elz[scen.describe()].get(end_use) # Current minimum BCI
+        if min_bci_elz is None or bci_elz < min_bci_elz[1]:
+            opt_pw_bci_elz[scen.describe()][end_use] = (path, bci_elz)
+        min_bci_meth = opt_pw_bci_meth[scen.describe()].get(end_use) # Current minimum BCI
+        if min_bci_meth is None or bci_meth < min_bci_meth[1]:
+            opt_pw_bci_meth[scen.describe()][end_use] = (path, bci_meth)
+        # a-CAC analysis
+        acac_el = kpis.get('a-CAC (EL)') # Store a-CAC
+        acac_elz = kpis.get('a-CAC (e-H2)') # Store a-CAC
+        acac_meth = kpis.get('a-CAC (e-CH4)') # Store a-CAC
+        min_acac_el = opt_pw_acac_el[scen.describe()].get(end_use) # Current minimum CAC
+        if acac_el is not None and (min_acac_el is None or acac_el < min_acac_el[1]):
+            opt_pw_acac_el[scen.describe()][end_use] = (path, acac_el)
+        min_acac_elz = opt_pw_acac_elz[scen.describe()].get(end_use) # Current minimum CAC
+        if min_acac_elz is None or acac_elz < min_acac_elz[1]:
+            opt_pw_acac_elz[scen.describe()][end_use] = (path, acac_elz)
+        min_acac_meth = opt_pw_acac_meth[scen.describe()].get(end_use) # Current minimum CAC
+        if min_acac_meth is None or acac_meth < min_acac_meth[1]:
+            opt_pw_acac_meth[scen.describe()][end_use] = (path, acac_meth)
             
 # Create dataframes per end-use
 results_cac = other.dict_to_df(opt_pw_cac, 'CAC')
 results_cac_bg = other.dict_to_df(opt_pw_cac_bg, 'CAC-BG')
+results_bcmp = other.dict_to_df(opt_pw_bcmp, 'BCMP')
+results_bci_el = other.dict_to_df(opt_pw_bci_el, 'BCI (EL)')
+results_bci_elz = other.dict_to_df(opt_pw_bci_elz, 'BCI (e-H2)')
+results_bci_meth = other.dict_to_df(opt_pw_bci_meth, 'BCI (e-CH4)')
+results_acac_el = other.dict_to_df(opt_pw_acac_el, 'a-CAC (EL)')
+results_acac_elz = other.dict_to_df(opt_pw_acac_elz, 'a-CAC (e-H2)')
+results_acac_meth = other.dict_to_df(opt_pw_acac_meth, 'a-CAC (e-CH4)')
 
 """ Plotting """
 # Plot cost vs. emissions difference
 scen_plot = [] # Define specific scenario parameters to highlight
-pw_plot = ['shp'] # Define specific pathways to highlight
+pw_plot = ['upgr_as_base__grid_ext__hdr'] # Define specific pathways to highlight
 plot.cost_ems(scenarios, scen_plot, pw_plot)
 
+# Plot CAC vs. BCMP (X-AXIS IS SAME FOR ALL PATHWAYS?)
+scen_plot = [] # Define specific scenario parameters to highlight
+pw_plot = ['smr_gf_bg_base__road_cmp__nh3'] # Define specific pathways to highlight
+plot.cac_ems(scenarios, scen_plot, pw_plot)
+
 # Carbon abatement cost comparison (include CAC substitution/difference as another marker?)
-scen_plot = ['lrg','h2','li','low','lng','st'] # Define specific scenario
+scen_plot = ['lrg','ch4','li','low','lng','st'] # Define specific scenario
 eu_plot = ['hdr'] # Define specific end-use
 plot.cac_comp(scenarios, scen_plot, eu_plot)
 
