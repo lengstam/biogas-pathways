@@ -197,12 +197,18 @@ class Upgrading():
 
         """
         self.heat_ems = self.heat_yr * self.heating_ems / 1000 # [kgCO2eq/yr]
-        self.prod_ems_tot = (self.biogas.bg_ch4_yr * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) + self.heat_ems + (carbon.co2_ems*self.co2_cap_yr) # [kgCO2eq/yr]
+        self.prod_ems_tot = (self.biogas.bg_ch4_yr * 13.9 * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) + self.heat_ems + (carbon.co2_ems*self.co2_cap_yr) # [kgCO2eq/yr]
         self.prod_nci_tot = self.prod_ems_tot - ((1-carbon.co2_chain_leakage)*self.co2_cap_yr) # [kgCO2eq/yr]
         self.cdr_bio_ems_tot = self.co2_cap_yr * carbon.co2_chain_leakage # [kgCO2eq/yr]
         self.prod_ems = self.prod_ems_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
         self.prod_nci = self.prod_nci_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
         self.cdr_bio_ems = self.cdr_bio_ems_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+        # Breakdown
+        self.nci_biogas = (self.biogas.bg_ch4_yr * 13.9 * self.biogas.ems / 1000) / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.nci_heat = self.heat_ems / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.nci_el = (self.el_yr * el_ems / 1000) / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.nci_cdr = (carbon.co2_ems*self.co2_cap_yr) / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.nci_cdr_neg = ((1-carbon.co2_chain_leakage)*self.co2_cap_yr) / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
         
 
 class Methanation():
@@ -408,12 +414,18 @@ class Methanation():
         None.
 
         """
-        self.prod_ems_tot = (self.biogas.bg_ch4_yr * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) # [kgCO2eq/yr]
+        self.prod_ems_tot = (self.biogas.bg_ch4_yr * 13.9 * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) # [kgCO2eq/yr]
         self.prod_nci_tot = self.prod_ems_tot # [kgCO2eq/yr]
         self.cdr_bio_ems_tot = 0 # [kgCO2eq/yr]
         self.prod_ems = self.prod_ems_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
         self.prod_nci = self.prod_nci_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
         self.cdr_bio_ems = self.cdr_bio_ems_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+        # Breakdown
+        self.nci_biogas = (self.biogas.bg_ch4_yr * 13.9 * self.biogas.ems / 1000) / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.nci_heat = 0 # [kgCO2eq/MWh]
+        self.nci_el = (self.el_yr * el_ems / 1000) / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.nci_cdr = 0 # [kgCO2eq/MWh]
+        self.nci_cdr_neg = 0 # [kgCO2eq/MWh]
 
             
 class Electrolysis():
@@ -588,6 +600,12 @@ class Electrolysis():
         self.prod_ems = self.prod_ems_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.prod_nci = self.prod_nci_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.cdr_bio_ems = self.cdr_bio_ems_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        # Breakdown
+        self.nci_biogas = 0 # [kgCO2eq/MWh]
+        self.nci_heat = 0 # [kgCO2eq/MWh]
+        self.nci_el = (self.el_yr * el_ems / 1000) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.nci_cdr = 0 # [kgCO2eq/MWh]
+        self.nci_cdr_neg = 0 # [kgCO2eq/MWh]
 
 
 class Reforming():
@@ -837,14 +855,21 @@ class Reforming():
         if self.gas == 'bm':
             self.upgr.emissions(el_ems, carbon)
             self.heat_ems = self.upgr.heat_ems
-            self.prod_ems_tot = (self.biogas.bg_ch4_yr * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) + self.heat_ems + (carbon.co2_ems*self.co2_cap_yr) # [kgCO2eq/yr]
+            self.prod_ems_tot = (self.biogas.bg_ch4_yr * 13.9 * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) + self.heat_ems + (carbon.co2_ems*self.co2_cap_yr) # [kgCO2eq/yr]
         elif self.gas == 'bg':
-            self.prod_ems_tot = (self.biogas.bg_ch4_yr * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) + (carbon.co2_ems*self.co2_cap_yr) # [kgCO2eq/yr]
+            self.heat_ems = 0
+            self.prod_ems_tot = (self.biogas.bg_ch4_yr * 13.9 * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) + (carbon.co2_ems*self.co2_cap_yr) # [kgCO2eq/yr]
         self.prod_nci_tot = self.prod_ems_tot - ((1-carbon.co2_chain_leakage)*self.co2_cap_yr) # [kgCO2eq/yr]
         self.cdr_bio_ems_tot = self.co2_cap_yr * carbon.co2_chain_leakage # [kgCO2eq/yr]
         self.prod_ems = self.prod_ems_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.prod_nci = self.prod_nci_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.cdr_bio_ems = self.cdr_bio_ems_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        # Breakdown
+        self.nci_biogas = (self.biogas.bg_ch4_yr * 13.9 * self.biogas.ems / 1000) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.nci_heat = self.heat_ems / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.nci_el = (self.el_yr * el_ems / 1000) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.nci_cdr = (carbon.co2_ems*self.co2_cap_yr) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.nci_cdr_neg = ((1-carbon.co2_chain_leakage)*self.co2_cap_yr) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         
                 
 class Pyrolysis():
@@ -1007,12 +1032,18 @@ class Pyrolysis():
         """
         self.upgr.emissions(el_ems, carbon)
         self.heat_ems = self.upgr.heat_ems
-        self.prod_ems_tot = ((self.biogas.bg_ch4_yr * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) + self.heat_ems + (carbon.co2_ems*self.upgr.co2_cap_yr) + (carbon.mpc_ems*self.mpc_yr)) # [kgCO2eq/yr]
+        self.prod_ems_tot = ((self.biogas.bg_ch4_yr * 13.9 * self.biogas.ems / 1000) + (self.el_yr * el_ems / 1000) + self.heat_ems + (carbon.co2_ems*self.upgr.co2_cap_yr) + (carbon.mpc_ems*self.mpc_yr)) # [kgCO2eq/yr]
         self.prod_nci_tot = (self.prod_ems_tot - ((1-carbon.co2_chain_leakage)*self.upgr.co2_cap_yr) - ((1-carbon.mpc_chain_leakage)*self.mpc_yr*44/12)) # [kgCO2eq/yr]
         self.cdr_bio_ems_tot = (self.upgr.co2_cap_yr*carbon.co2_chain_leakage) + (self.mpc_yr*carbon.mpc_chain_leakage*44/12) # [kgCO2eq/yr]
         self.prod_ems = self.prod_ems_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.prod_nci = self.prod_nci_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.cdr_bio_ems = self.cdr_bio_ems_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        # Breakdown
+        self.nci_biogas = (self.biogas.bg_ch4_yr * 13.9 * self.biogas.ems / 1000) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.nci_heat = self.heat_ems / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.nci_el = (self.el_yr * el_ems / 1000) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.nci_cdr = ((carbon.co2_ems*self.upgr.co2_cap_yr) + (carbon.mpc_ems*self.mpc_yr)) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.nci_cdr_neg = (((1-carbon.co2_chain_leakage)*self.upgr.co2_cap_yr) + ((1-carbon.mpc_chain_leakage)*self.mpc_yr*44/12)) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         
        
 """ DISTRIBUTION CLASSES """ 
@@ -1264,6 +1295,9 @@ class Road():
             - Not yet defined
         """
         self.dist_nci = 0 # [kgCO2eq/MWh]
+        # Breakdown
+        self.nci_dist_el = 0 # [kgCO2eq/MWh]
+        self.nci_dist_fuel = 0 # [kgCO2eq/MWh]
         
         
 class Grid():
@@ -1500,6 +1534,10 @@ class Grid():
             # Total grid cost
             self.dist_lcoe = self.grid_cost_cmp + self.grid_cost_inj + self.grid_cost_pip # [€/MWh]
             self.dist_lcogas = self.dist_lcoe * 13.9 / 1000 # [€/kgCH4]
+            # LCOE breakdown
+            self.lcoe_tech = self.grid_cost_cmp + self.grid_cost_pip # [€/MWh]
+            self.lcoe_el = 0 # [€/MWh]
+            self.lcoe_dist = self.grid_cost_inj # [€/MWh]
         elif gas_type == 'h2': # Hydrogen
             # Compression
             self.n_gas = gas_hr * (1000 / 16) / 3600 # [mol/s]
@@ -1520,6 +1558,11 @@ class Grid():
             # Total grid cost
             self.dist_lcoe = self.grid_cost_cmp + self.grid_cost_inj + self.grid_cost_pip # [€/MWh]
             self.dist_lcogas = self.dist_lcoe * 33.3 / 1000 # [€/kgCH4]
+            # LCOE breakdown
+            self.lcoe_tech = self.grid_cost_cmp + self.grid_cost_pip # [€/MWh]
+            self.lcoe_el = 0 # [€/MWh]
+            self.lcoe_dist = self.grid_cost_inj # [€/MWh]
+            
             
     def emissions(self):
         """
@@ -1529,6 +1572,10 @@ class Grid():
             - Not yet defined
         """
         self.dist_nci = 0 # [kgCO2eq/MWh]
+        # Breakdown
+        self.nci_dist_el = 0 # [kgCO2eq/MWh]
+        self.nci_dist_fuel = 0
+
         
         
 """ END-USE CLASSES """

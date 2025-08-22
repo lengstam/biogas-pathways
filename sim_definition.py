@@ -224,12 +224,12 @@ results_acac_meth = other.dict_to_df(opt_pw_acac_meth, 'a-CAC (e-CH4)')
 """ Plotting """
 # Plot cost vs. emissions difference
 scen_plot = [] # Define specific scenario parameters to highlight
-pw_plot = ['upgr_as_base__grid_ext__hdr'] # Define specific pathways to highlight
+pw_plot = [] # Define specific pathways to highlight
 plot.cost_ems(scenarios, scen_plot, pw_plot)
 
-# Plot CAC vs. BCMP (X-AXIS IS SAME FOR ALL PATHWAYS?)
+# Plot CAC vs. BCMP
 scen_plot = [] # Define specific scenario parameters to highlight
-pw_plot = ['smr_gf_bg_base__road_cmp__nh3'] # Define specific pathways to highlight
+pw_plot = [] # Define specific pathways to highlight
 plot.cac_ems(scenarios, scen_plot, pw_plot)
 
 # Carbon abatement cost comparison (include CAC substitution/difference as another marker?)
@@ -242,10 +242,25 @@ scen_plot = ['lrg','h2','li','low','lng','lt'] # Define specific scenario
 eu_plot = ['hdr'] # Define specific end-use
 plot.alt_comp(scenarios, scen_plot, eu_plot)
 
-# Plot cost breakdown for selected scenario/pathway
-scen_plot = ['lrg','h2','hi','hgh','lng','lt'] # Define scenario
-pw_plot = ['mp_pla_base','grid_ext','hdr'] # Define pathway [conversion, distribution, end-use]
-# plot.breakdown(scenarios, scen_plot, pw_plot)
+# Plot cost breakdown for selected scenario [biogas+conversion+distribution+carbon]
+scen_plot = ['sml','ch4','hi','low','lng','st'] # Define scenario
+plot.lcoe_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
+scen_plot = ['lrg','h2','li','hgh','lng','lt'] # Define scenario
+plot.lcoe_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
+
+# Plot emissions breakdown for selected scenario [biogas+conversion+distribution+carbon]
+scen_plot = ['sml','ch4','hi','low','lng','st'] # Define scenario
+plot.nci_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
+# scen_plot = ['lrg','h2','li','hgh','lng','lt'] # Define scenario (no difference as of now)
+# plot.nci_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
+
+# Plot cost breakdown for selected scenario and pathway [biogas+conversion+distribution]
+# scen_plot = ['lrg','h2','hi','hgh','lng','lt'] # Define scenario
+# pw_plot = ['mp_pla_base','grid_ext','hdr'] # Define pathway [conversion, distribution, end-use]
+# plot.lcoe_breakdown_single(scenarios, scen_plot, pw_plot)
+
+# Plot scenario matrix for selected end-use
+plot.scenario_matrix(scenarios, 'hpt')
 
 
 

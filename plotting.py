@@ -7,6 +7,7 @@ Created on Thu Jun 19 09:52:56 2025
 
 import matplotlib.pyplot as plt
 import numpy as np
+import math
 
 """ Plotting simulation results """
 
@@ -17,20 +18,38 @@ def cost_ems(scenarios, scen_plot, pw_plot):
     plt.axhline(0, color='gray')
     for scen in scenarios:
         for pw in scenarios[scen].pathways:
+            # Different markers per end-use
+            if pw.split('__')[2] == 'hdr':
+                marker = 'o'
+            elif pw.split('__')[2] == 'shp':
+                marker = 'p'
+            elif pw.split('__')[2] == 'meoh':
+                marker = '^'
+            elif pw.split('__')[2] == 'nh3':
+                marker = 'd'
+            elif pw.split('__')[2] == 'stl':
+                marker = 's'
+            elif pw.split('__')[2] == 'iht':
+                marker = 'X'
+            elif pw.split('__')[2] == 'pow':
+                marker = '*'
+            elif pw.split('__')[2] == 'chp':
+                marker = 'P'
             if all(x in scenarios[scen].full_scenario for x in scen_plot) and (scen_plot or pw_plot):
                 if all(x in pw for x in pw_plot) and (scen_plot or pw_plot):
-                    plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['End-use'].pw_d_cost_bg, marker='o', color='red', markersize=7)
+                    plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['End-use'].pw_d_cost_bg, marker=marker, color='red', markersize=7)
             # Define gas
             if 'upgr' in pw or 'meth' in pw:
                 color = 'forestgreen'
             elif 'smr' in pw or 'mp' in pw:
                 color = 'steelblue'
             # Plot
-            plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['End-use'].pw_d_cost_bg, marker='o', color=color, markersize=5)
+            plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['End-use'].pw_d_cost_bg, marker=marker, color=color, markersize=5)
     plt.xlim(-1,0)
     plt.ylim(-250,500)
     plt.xlabel('Carbon abatement [tCO2eq/MWh biogas]')
     plt.ylabel('Cost difference [€/MWh biogas]')
+    plt.grid(True)
     plt.show()
     
 
@@ -41,20 +60,38 @@ def cac_ems(scenarios, scen_plot, pw_plot):
     plt.axhline(0, color='gray')
     for scen in scenarios:
         for pw in scenarios[scen].pathways:
+            # Different markers per end-use
+            if pw.split('__')[2] == 'hdr':
+                marker = 'o'
+            elif pw.split('__')[2] == 'shp':
+                marker = 'p'
+            elif pw.split('__')[2] == 'meoh':
+                marker = '^'
+            elif pw.split('__')[2] == 'nh3':
+                marker = 'd'
+            elif pw.split('__')[2] == 'stl':
+                marker = 's'
+            elif pw.split('__')[2] == 'iht':
+                marker = 'X'
+            elif pw.split('__')[2] == 'pow':
+                marker = '*'
+            elif pw.split('__')[2] == 'chp':
+                marker = 'P'
             if all(x in scenarios[scen].full_scenario for x in scen_plot) and (scen_plot or pw_plot):
                 if all(x in pw for x in pw_plot) and (scen_plot or pw_plot):
-                    plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['CAC'], marker='o', color='red', markersize=7)
+                    plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['CAC'], marker=marker, color='red', markersize=7)
             # Define gas
             if 'upgr' in pw or 'meth' in pw:
                 color = 'forestgreen'
             elif 'smr' in pw or 'mp' in pw:
                 color = 'steelblue'
             # Plot
-            plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['CAC'], marker='o', color=color, markersize=5)
+            plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['CAC'], marker=marker, color=color, markersize=5)
     plt.xlim(-1,0)
-    plt.ylim(-250,500)
+    plt.ylim(-200,1000)
     plt.xlabel('Biogas climate mitigation potential [tCO2eq/MWh biogas]')
-    plt.ylabel('Cost abatement cost [€/tCO2eq]')
+    plt.ylabel('Carbon abatement cost [€/tCO2eq]')
+    plt.grid(True)
     plt.show()
     
     
@@ -147,7 +184,142 @@ def alt_comp(scenarios, scen_plot, eu_plot):
     plt.show()
     
     
-def breakdown(scenarios, scen_plot, pw_plot):
+def lcoe_breakdown(scenarios, scen_plot, use):
+    """
+    """
+    fig, ax = plt.subplots()
+    plt.grid(True,zorder=1, axis='y')
+    # plt.axhline(0, color='gray')
+    pos_colors = ['seagreen','mediumseagreen','springgreen','teal','gray']#,'lightseagreen','mediumturquoise']
+    neg_colors = ['lightgrey']
+    y = 0 # PW counter
+    x_labels = []
+    x_positions = []
+    min_lim = 0
+    max_lim = 0
+    for scen in scenarios:
+        for pw in scenarios[scen].pathways:
+            if all(x in scenarios[scen].full_scenario for x in scen_plot):
+                # Only keep pathways with the chosen utilisation sector
+                if pw.split('__')[2] != use:
+                    continue
+                x_labels.append(pw.split('__')[0])
+                x_positions.append(y)
+                width = 0.5
+                lcoh_data = {
+                    'Biogas': np.array([scenarios[scen].pathways[pw]['Conversion'].lcoe_bg]),
+                    'Conversion technology': np.array([scenarios[scen].pathways[pw]['Conversion'].lcoe_tech]),
+                    'Conversion electricity': np.array([scenarios[scen].pathways[pw]['Conversion'].lcoe_el]),
+                    # 'Processing technology': np.array([scenarios[scen].pathways[pw]['Distribution'].lcoe_tech]),
+                    # 'Processing electricity': np.array([scenarios[scen].pathways[pw]['Distribution'].lcoe_el]),
+                    'Distribution': np.array([scenarios[scen].pathways[pw]['Distribution'].lcoe_dist+scenarios[scen].pathways[pw]['Distribution'].lcoe_tech+scenarios[scen].pathways[pw]['Distribution'].lcoe_el]),
+                    'Carbon handling': np.array([scenarios[scen].pathways[pw]['Conversion'].lcoe_cdr])
+                    }
+                bottom_pos = np.zeros(1)
+                    
+                i = 0 # counter
+                for boolean, lcoh_dat in lcoh_data.items():
+                    p = ax.bar(y, lcoh_dat, width, label=boolean if y == 0 else None, bottom=bottom_pos, color=pos_colors[i], zorder=2)
+                    bottom_pos += lcoh_dat
+                    i += 1
+                if sum(lcoh_data.values()) > max_lim:
+                    max_lim = math.ceil(sum(lcoh_data.values())/100) * 100
+                    
+                negative_data = {'Carbon income': np.array([scenarios[scen].pathways[pw]['Conversion'].lcoe_cdr_neg])}
+                    
+                i = 0 # counter
+                bottom_neg = np.zeros(1)
+                for boolean, data in negative_data.items():
+                    p = ax.bar(y, data, width, label=boolean if y == 0 else None, bottom=bottom_neg, color=neg_colors[i],zorder=2)
+                    bottom_neg += data
+                    i += 1
+                if sum(negative_data.values()) < min_lim:
+                    min_lim = math.floor(sum(negative_data.values())/100) * 100
+
+                # Plot total values as markers
+                total_values = np.array([scenarios[scen].pathways[pw]['LCOE']])
+                ax.plot(y, total_values, ls='', marker='o', color='k', zorder=2)
+                    
+                y += 1
+                    
+    ax.set_xticks(x_positions)
+    ax.set_xticklabels(x_labels, rotation=45, ha='right')
+    # ax.set_ylim(min_lim,max_lim)
+    ax.set_ylim(-200,500)
+    ax.set_ylabel('LCOE [€/MWh]')
+    # ax.set_xlabel(scen)
+    ax.legend(loc='upper left')
+    plt.tight_layout()
+    plt.show()
+    
+    
+def nci_breakdown(scenarios, scen_plot, use):
+    """
+    """
+    fig, ax = plt.subplots()
+    plt.grid(True,zorder=1, axis='y')
+    # plt.axhline(0, color='gray')
+    pos_colors = ['seagreen','mediumseagreen','teal','gray']#,'lightseagreen','mediumturquoise']
+    neg_colors = ['lightgrey']
+    y = 0 # PW counter
+    x_labels = []
+    x_positions = []
+    min_lim = 0
+    max_lim = 0
+    for scen in scenarios:
+        for pw in scenarios[scen].pathways:
+            if all(x in scenarios[scen].full_scenario for x in scen_plot):
+                # Only keep pathways with the chosen utilisation sector
+                if pw.split('__')[2] != use:
+                    continue
+                x_labels.append(pw.split('__')[0])
+                x_positions.append(y)
+                width = 0.5
+                lcoh_data = {
+                    'Biogas': np.array([scenarios[scen].pathways[pw]['Conversion'].nci_biogas]),
+                    'Conversion': np.array([scenarios[scen].pathways[pw]['Conversion'].nci_el+scenarios[scen].pathways[pw]['Conversion'].nci_heat]),
+                    'Distribution': np.array([scenarios[scen].pathways[pw]['Distribution'].nci_dist_el+scenarios[scen].pathways[pw]['Distribution'].nci_dist_fuel]),
+                    'Carbon handling': np.array([scenarios[scen].pathways[pw]['Conversion'].nci_cdr])
+                    }
+                bottom_pos = np.zeros(1)
+                    
+                i = 0 # counter
+                for boolean, lcoh_dat in lcoh_data.items():
+                    p = ax.bar(y, lcoh_dat, width, label=boolean if y == 0 else None, bottom=bottom_pos, color=pos_colors[i], zorder=2)
+                    bottom_pos += lcoh_dat
+                    i += 1
+                if sum(lcoh_data.values()) > max_lim:
+                    max_lim = math.ceil(sum(lcoh_data.values())/100) * 100
+                    
+                negative_data = {'Carbon utilisation': np.array([-scenarios[scen].pathways[pw]['Conversion'].nci_cdr_neg])}
+                    
+                i = 0 # counter
+                bottom_neg = np.zeros(1)
+                for boolean, data in negative_data.items():
+                    p = ax.bar(y, data, width, label=boolean if y == 0 else None, bottom=bottom_neg, color=neg_colors[i],zorder=2)
+                    bottom_neg += data
+                    i += 1
+                if sum(negative_data.values()) < min_lim:
+                    min_lim = math.floor(sum(negative_data.values())/100) * 100
+
+                # Plot total values as markers
+                total_values = np.array([scenarios[scen].pathways[pw]['NCI']])
+                ax.plot(y, total_values, ls='', marker='o', color='k', zorder=2)
+                    
+                y += 1
+                    
+    ax.set_xticks(x_positions)
+    ax.set_xticklabels(x_labels, rotation=45, ha='right')
+    # ax.set_ylim(min_lim,max_lim)
+    ax.set_ylim(-500,200)
+    ax.set_ylabel('NCI [€/MWh]')
+    # ax.set_xlabel(scen)
+    ax.legend(loc='lower left')
+    plt.tight_layout()
+    plt.show()
+    
+    
+def lcoe_breakdown_single(scenarios, scen_plot, pw_plot):
     """
     """
     fig, ax = plt.subplots()
@@ -195,6 +367,75 @@ def breakdown(scenarios, scen_plot, pw_plot):
                     ax.set_xlabel(scen)
                     ax.legend()
                     plt.show()
+    
+    
+def scenario_matrix(scenarios, use):
+    """
+    Shows the preferred conversion technology in each background system scenario for a specific end-use.
+    """
+        
+    # Define scenario alternatives (can text be on two rows?)
+    x_scenarios = ["CH4 grid - Small biogas", "CH4 grid - Large biogas", "H2 grid - Small biogas", "H2 grid - Large biogas"]
+    y_scenarios = ["Low electricity - Low carbon", "Low electricity - High carbon", "High electricity - Low carbon", "High electricity - High carbon"]
+
+    # Need to find the data that should go below through analysis of "scenarios"!
+
+    # Matrix of preferred conversion techs
+    preferred_techs = [
+        ["SMR", "e-SMR", "Methanation", "Upgrading"],
+        ["SMR", "SMR", "Methanation", "e-SMR"],
+        ["Upgrading", "SMR", "Methanation", "Upgrading"],
+        ["e-SMR", "e-SMR", "SMR", "Methanation"],
+    ]
+
+    # Matrix of gas types (same shape, H2 or CH4)
+    gas_type = [
+        ["H2", "H2", "CH4", "CH4"],
+        ["H2", "H2", "CH4", "H2"],
+        ["CH4", "H2", "CH4", "CH4"],
+        ["H2", "H2", "H2", "CH4"],
+    ]
+
+    # Map gas type to colors
+    color_map = {"H2": "steelblue", "CH4": "forestgreen"}
+
+    fig, ax = plt.subplots(figsize=(6, 6))
+
+    # Draw background colors
+    for i in range(len(y_scenarios)):
+        for j in range(len(x_scenarios)):
+            ax.add_patch(
+                plt.Rectangle((j, i), 1, 1,
+                          facecolor=color_map[gas_type[i][j]],
+                          edgecolor="black")
+            )
+            # Add text (preferred tech)
+            ax.text(j+0.5, i+0.5, preferred_techs[i][j],
+                ha="center", va="center", fontsize=9)
+
+    # Set ticks
+    ax.set_xticks(np.arange(len(x_scenarios)) + 0.5)
+    ax.set_xticklabels(x_scenarios, rotation=45, ha="right")
+    ax.set_yticks(np.arange(len(y_scenarios)) + 0.5)
+    ax.set_yticklabels(y_scenarios)
+
+    # Adjust limits
+    ax.set_xlim(0, len(x_scenarios))
+    ax.set_ylim(0, len(y_scenarios))
+
+    ax.invert_yaxis()  # Optional: make first row at the top
+    # ax.set_xlabel("Scenario parameter X")
+    # ax.set_ylabel("Scenario parameter Y")
+
+    # Legend for colors
+    # from matplotlib.patches import Patch
+    # legend_elements = [Patch(facecolor="skyblue", edgecolor="black", label="H2"),
+    #                Patch(facecolor="lightgreen", edgecolor="black", label="CH4")]
+    # ax.legend(handles=legend_elements, title="Gas type", loc="upper right")
+
+    plt.tight_layout()
+    plt.show()
+    
     
     
     
