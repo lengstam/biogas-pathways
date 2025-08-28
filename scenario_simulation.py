@@ -11,6 +11,7 @@ Description...
 
 import pathways as paths
 import copy
+import pandas as pd
 
 
 class Biogas():
@@ -581,8 +582,383 @@ class Scenario():
                         'End-use': pw_use
                     }
         
-
+    def sensitivity(self, uses, kpi, ep_min, ep_max, cv_min, cv_max):
+        """
+        Function for sensitivity analysis of pathways.
         
+        Included aspects:
+            - 2D plot of electricity and carbon value variations for specific end-use (scenario defined through calling).
+            - Floating bar charts showing break-even value between CH4 and H2 for electricity and carbon price (this needs multiple scenarios?).
+            - Show how preference between CH4 and H2 changes with road transport distance (if distance is included in model).
+            - Somehow show how the CAC changes with biogas cost and technology CAPEX (separately).
+            
+        Is it more clear if a specific end-use is chosen?
+
+        Returns
+        -------
+        None.
+
+        """
+        # Save original values
+        scen_ep_base = self.electricity.price_base # [€/MWh]
+        scen_ep_flex = self.electricity.price_flex # [€/MWh]
+        scen_co2_value = self.carbon.co2_value # [€/tCO2eq]
+        scen_mpc_value = self.carbon.mpc_value # [€/tMPC]
+        
+        # Determine break-even values (electricity, carbon)
+        # Electricity
+        self.total_be_ep = {}
+        self.be_ep = {}
+        for ep in range(ep_min,ep_max+1):
+            # Set parameter values    
+            self.electricity.price_base = ep # [€/MWh]
+            self.electricity.price_flex = ep # [€/MWh]
+            # Re-create alternative low-carbon technologies
+            alternatives_be_ep = {}
+            # Electrolytic hydrogen (large-scale, on-site?)
+            alternatives_be_ep['elz_h2'] = paths.Electrolysis(tech='pem', mode='alt', time=self.time_scen) # Create alternative class instance
+            alternatives_be_ep['elz_h2'].operation(self.electricity, self.biogas) # Simulate operation
+            alternatives_be_ep['elz_h2'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
+            alternatives_be_ep['elz_h2'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
+            # E-methane based on electrolytic hydrogen, catalytic methanation and direct air capture
+            alternatives_be_ep['e-ch4'] = paths.Methanation(tech='cat', co2='dac', elz='pem', mode='alt', time=self.time_scen, dac=self.dac)                        
+            alternatives_be_ep['e-ch4'].operation(self.electricity, self.biogas) # Simulate operation
+            alternatives_be_ep['e-ch4'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
+            alternatives_be_ep['e-ch4'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
+            
+            # Re-calculate pathway cost and climate impact
+            pathways_be_ep = {}
+            for conv_name, conv_cls in self.conversions.items():
+                for dist_name, dist_cls in self.distributions.items():
+                    for use_name, use_cls in self.end_uses.items():
+                        # Skip infeasible pathway combinations
+                        if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated
+                            continue
+                        # Skip distribution pathways due to gas scenario
+                        if conv_cls.gas_type == 'ch4' and dist_name not in self.gas.ch4_dist:
+                            continue
+                        elif conv_cls.gas_type == 'h2' and dist_name not in self.gas.h2_dist:
+                            continue
+                        # Create a copy of distribution class for the specific pathway
+                        pw_conv = copy.deepcopy(conv_cls)
+                        # Simulate conversion system operation
+                        pw_conv.operation(self.electricity, self.biogas)
+                        # Calculate conversion cost
+                        pw_conv.economics(self.lifetime, self.discount, self.carbon)
+                        # Calculate conversion climate impact
+                        pw_conv.emissions(self.electricity.ems, self.carbon)
+                        # Create a copy of distribution class for the specific pathway
+                        pw_dist = copy.deepcopy(dist_cls)
+                        # Calculate distribution cost
+                        pw_dist.economics(pw_conv.gas_type, pw_conv.mode, pw_conv.gas_hr, pw_conv.gas_yr, self.electricity.price_base, self.lifetime, self.discount)
+                        # Calculate distribution climate impact
+                        pw_dist.emissions()
+                        # Create a copy of distribution class for the specific pathway
+                        pw_use = copy.deepcopy(use_cls)
+                        # Calculate end-use cost (not implemented, could be used if we need storage etc. due to electricity/gas scenarios)
+                        use_lcoe = 0
+                        # pw_use.economics(pw_conv.gas_type)
+                        # Calculate end-use climate impact
+                        use_nci = 0
+                        # Calculate distributed LCOE and NCI
+                        total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
+                        total_nci =  pw_conv.prod_nci + pw_dist.dist_nci                    
+                        # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
+                        pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff)
+                        pw_use.competitiveness(alternatives_be_ep)
+                        # Store pathway data
+                        pathway = f"{conv_name}__{dist_name}__{use_name}"
+                        pathways_be_ep[pathway] = {
+                            'LCOE': total_lcoe,
+                            # 'NCI': total_nci,
+                            'CAC': pw_use.pw_cac,
+                            'CAC per BG': pw_use.pw_cac_bg,
+                            # 'BCMP': pw_use.pw_d_ems_bg,
+                            'a-CAC (EL)': pw_use.acacs[0],
+                            'a-CAC (e-H2)': pw_use.acacs[1],
+                            'a-CAC (e-CH4)': pw_use.acacs[2],
+                            'BCI (EL)': pw_use.bci[0],
+                            'BCI (e-H2)': pw_use.bci[1],
+                            'BCI (e-CH4)': pw_use.bci[2],
+                            # 'Conversion': pw_conv,
+                            # 'Distribution': pw_dist,
+                            # 'End-use': pw_use
+                        }
+                        
+                        # Store KPI based on end-use and electricity price
+                        if use_name not in self.total_be_ep:
+                            self.total_be_ep[use_name] = {}   # Prepare a sub-sub-dictionary for end-use
+                        key = f'EP: {ep}'
+                        if key not in self.total_be_ep[use_name]:
+                            self.total_be_ep[use_name][key] = {}   # Prepare a sub-dictionary for electricity price
+                        self.total_be_ep[use_name][key][conv_name] = pathways_be_ep[pathway][kpi]
+            
+            # Find when H2 surpasses CH4 for each end-use
+            for eu in self.end_use:
+                # Identify cheapest conversion at each electricity price
+                min_key, min_val = min(self.total_be_ep[eu][key].items(), key=lambda x: x[1])
+                # Store cheapest option for each end-use and electricity price
+                if use_name not in self.be_ep:
+                    self.be_ep[eu] = {}   # Prepare a sub-sub-dictionary for end-use
+                # key = f'EP: {ep}'
+                # if key not in self.be_ep[eu]:
+                    # self.be_ep[eu][key] = {}   # Prepare a sub-dictionary for electricity price
+                self.be_ep[eu][key] = (min_key, min_val)
+
+        # Analyze break-even point for each end-use
+        be_ep_list = []
+        be_ep_list_tech = []
+        be_ep_list_use = []
+        for eu in self.end_use:
+            prev_min = None
+            be_test = 0
+            for ep in range(ep_min,ep_max+1):
+                current_min = self.be_ep[eu][f'EP: {ep}'][0].split('__')[0]
+                # If minimum has changed from CH4 to H2 tech or vice versa
+                if (prev_min is not None and ((current_min.split('_')[0] in ['upgr', 'meth'] and prev_min.split('_')[0] in ['smr', 'mp']) or (prev_min.split('_')[0] in ['upgr', 'meth'] and current_min.split('_')[0] in ['smr', 'mp']))):
+                    switch = (prev_min.split('_')[0] + ' to ' + current_min.split('_')[0])
+                    be_ep_list.append(ep)
+                    be_ep_list_tech.append(switch)
+                    be_ep_list_use.append(eu)
+                    be_test = 1
+                prev_min = current_min
+            if be_test == 0:
+                be_ep_list.append(None)
+                be_ep_list_tech.append(None)
+                be_ep_list_use.append(eu)
+        self.be_ep_values = pd.DataFrame({'Break-even price': be_ep_list,
+                                          'Switch': be_ep_list_tech},
+                                         index=be_ep_list_use)
+        # Restore original EP
+        self.electricity.price_base = scen_ep_base # [€/MWh]
+        self.electricity.price_flex = scen_ep_flex # [€/MWh]
+        
+        # Carbon
+        self.total_be_cv = {}
+        self.be_cv = {}
+        for cv in range(cv_min,cv_max+1):
+            # Set parameter values    
+            self.carbon.co2_value = cv # [€/MWh]
+            self.carbon.mpc_value = cv * 44/12 # [€/MWh]
+            # Re-create alternative low-carbon technologies
+            alternatives_be_cv = {}
+            # Electrolytic hydrogen (large-scale, on-site?)
+            alternatives_be_cv['elz_h2'] = paths.Electrolysis(tech='pem', mode='alt', time=self.time_scen) # Create alternative class instance
+            alternatives_be_cv['elz_h2'].operation(self.electricity, self.biogas) # Simulate operation
+            alternatives_be_cv['elz_h2'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
+            alternatives_be_cv['elz_h2'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
+            # E-methane based on electrolytic hydrogen, catalytic methanation and direct air capture
+            alternatives_be_cv['e-ch4'] = paths.Methanation(tech='cat', co2='dac', elz='pem', mode='alt', time=self.time_scen, dac=self.dac)                        
+            alternatives_be_cv['e-ch4'].operation(self.electricity, self.biogas) # Simulate operation
+            alternatives_be_cv['e-ch4'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
+            alternatives_be_cv['e-ch4'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
+            
+            # Re-calculate pathway cost and climate impact
+            pathways_be_cv= {}
+            for conv_name, conv_cls in self.conversions.items():
+                for dist_name, dist_cls in self.distributions.items():
+                    for use_name, use_cls in self.end_uses.items():
+                        # Skip infeasible pathway combinations
+                        if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated
+                            continue
+                        # Skip distribution pathways due to gas scenario
+                        if conv_cls.gas_type == 'ch4' and dist_name not in self.gas.ch4_dist:
+                            continue
+                        elif conv_cls.gas_type == 'h2' and dist_name not in self.gas.h2_dist:
+                            continue
+                        # Create a copy of distribution class for the specific pathway
+                        pw_conv = copy.deepcopy(conv_cls)
+                        # Simulate conversion system operation
+                        pw_conv.operation(self.electricity, self.biogas)
+                        # Calculate conversion cost
+                        pw_conv.economics(self.lifetime, self.discount, self.carbon)
+                        # Calculate conversion climate impact
+                        pw_conv.emissions(self.electricity.ems, self.carbon)
+                        # Create a copy of distribution class for the specific pathway
+                        pw_dist = copy.deepcopy(dist_cls)
+                        # Calculate distribution cost
+                        pw_dist.economics(pw_conv.gas_type, pw_conv.mode, pw_conv.gas_hr, pw_conv.gas_yr, self.electricity.price_base, self.lifetime, self.discount)
+                        # Calculate distribution climate impact
+                        pw_dist.emissions()
+                        # Create a copy of distribution class for the specific pathway
+                        pw_use = copy.deepcopy(use_cls)
+                        # Calculate end-use cost (not implemented, could be used if we need storage etc. due to electricity/gas scenarios)
+                        use_lcoe = 0
+                        # pw_use.economics(pw_conv.gas_type)
+                        # Calculate end-use climate impact
+                        use_nci = 0
+                        # Calculate distributed LCOE and NCI
+                        total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
+                        total_nci =  pw_conv.prod_nci + pw_dist.dist_nci                    
+                        # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
+                        pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff)
+                        pw_use.competitiveness(alternatives_be_cv)
+                        # Store pathway data
+                        pathway = f"{conv_name}__{dist_name}__{use_name}"
+                        pathways_be_cv[pathway] = {
+                            'LCOE': total_lcoe,
+                            # 'NCI': total_nci,
+                            'CAC': pw_use.pw_cac,
+                            'CAC per BG': pw_use.pw_cac_bg,
+                            # 'BCMP': pw_use.pw_d_ems_bg,
+                            'a-CAC (EL)': pw_use.acacs[0],
+                            'a-CAC (e-H2)': pw_use.acacs[1],
+                            'a-CAC (e-CH4)': pw_use.acacs[2],
+                            'BCI (EL)': pw_use.bci[0],
+                            'BCI (e-H2)': pw_use.bci[1],
+                            'BCI (e-CH4)': pw_use.bci[2],
+                            # 'Conversion': pw_conv,
+                            # 'Distribution': pw_dist,
+                            # 'End-use': pw_use
+                        }
+                        
+                        # Store KPI based on end-use and electricity price
+                        if use_name not in self.total_be_cv:
+                            self.total_be_cv[use_name] = {}   # Prepare a sub-sub-dictionary for end-use
+                        key = f'CV: {cv}'
+                        if key not in self.total_be_cv[use_name]:
+                            self.total_be_cv[use_name][key] = {}   # Prepare a sub-dictionary for electricity price
+                        self.total_be_cv[use_name][key][conv_name] = pathways_be_cv[pathway][kpi]
+            
+            # Find when H2 surpasses CH4 for each end-use
+            for eu in self.end_use:
+                # Identify cheapest conversion at each electricity price
+                min_key, min_val = min(self.total_be_cv[eu][key].items(), key=lambda x: x[1])
+                # Store cheapest option for each end-use and electricity price
+                if use_name not in self.be_cv:
+                    self.be_cv[eu] = {}   # Prepare a sub-sub-dictionary for end-use
+                self.be_cv[eu][key] = (min_key, min_val)
+
+        # Analyze break-even point for each end-use
+        be_cv_list = []
+        be_cv_list_tech = []
+        be_cv_list_use = []
+        for eu in self.end_use:
+            prev_min = None
+            be_test = 0
+            for cv in range(cv_min,cv_max+1):
+                current_min = self.be_cv[eu][f'CV: {cv}'][0].split('__')[0]
+                # If minimum has changed from CH4 to H2 tech or vice versa
+                if (prev_min is not None and ((current_min.split('_')[0] in ['upgr', 'meth'] and prev_min.split('_')[0] in ['smr', 'mp']) or (prev_min.split('_')[0] in ['upgr', 'meth'] and current_min.split('_')[0] in ['smr', 'mp']))):
+                    switch = (prev_min.split('_')[0] + ' to ' + current_min.split('_')[0])
+                    be_cv_list.append(cv)
+                    be_cv_list_tech.append(switch)
+                    be_cv_list_use.append(eu)
+                    be_test = 1
+                prev_min = current_min
+            if be_test == 0:
+                be_cv_list.append(None)
+                be_cv_list_tech.append(None)
+                be_cv_list_use.append(eu)
+        self.be_cv_values = pd.DataFrame({'Break-even price': be_cv_list,
+                                          'Switch': be_cv_list_tech},
+                                         index=be_cv_list_use)
+        # Restore original CV
+        self.carbon.co2_value = scen_co2_value # [€/tCO2eq]
+        self.carbon.mpc_value = scen_mpc_value # [€/tMPC]
+        
+        
+        # Vary electricity price and carbon value simultaneously
+        self.total_sens = {}
+        ep_step = int(round((ep_max-ep_min)/50))
+        cv_step = int(round((cv_max-cv_min)/50))
+        for ep in range(ep_min,ep_max+1,ep_step): # Electricity price variation
+            for cv in range(cv_min,cv_max+1,cv_step): # Carbon value variation
+                # Set parameter values    
+                self.electricity.price_base = ep # [€/MWh]
+                self.electricity.price_flex = ep # [€/MWh]
+                self.carbon.co2_value = cv # [€/tCO2eq]
+                self.carbon.mpc_value = self.carbon.co2_value * 44/12 # [€/tMPC]
+                
+                # Re-create alternative low-carbon technologies
+                alternatives_sens = {}
+                # Electrolytic hydrogen (large-scale, on-site?)
+                alternatives_sens['elz_h2'] = paths.Electrolysis(tech='pem', mode='alt', time=self.time_scen) # Create alternative class instance
+                alternatives_sens['elz_h2'].operation(self.electricity, self.biogas) # Simulate operation
+                alternatives_sens['elz_h2'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
+                alternatives_sens['elz_h2'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
+                # E-methane based on electrolytic hydrogen, catalytic methanation and direct air capture
+                alternatives_sens['e-ch4'] = paths.Methanation(tech='cat', co2='dac', elz='pem', mode='alt', time=self.time_scen, dac=self.dac)                        
+                alternatives_sens['e-ch4'].operation(self.electricity, self.biogas) # Simulate operation
+                alternatives_sens['e-ch4'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
+                alternatives_sens['e-ch4'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
+                
+                # Re-calculate pathway cost and climate impact
+                pathways_sens = {}
+                for conv_name, conv_cls in self.conversions.items():
+                    for dist_name, dist_cls in self.distributions.items():
+                        for use_name, use_cls in self.end_uses.items():
+                            # Skip infeasible pathway combinations
+                            if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated
+                                continue
+                            # Skip distribution pathways due to gas scenario
+                            if conv_cls.gas_type == 'ch4' and dist_name not in self.gas.ch4_dist:
+                                continue
+                            elif conv_cls.gas_type == 'h2' and dist_name not in self.gas.h2_dist:
+                                continue
+                            # Create a copy of distribution class for the specific pathway
+                            pw_conv = copy.deepcopy(conv_cls)
+                            # Simulate conversion system operation
+                            pw_conv.operation(self.electricity, self.biogas)
+                            # Calculate conversion cost
+                            pw_conv.economics(self.lifetime, self.discount, self.carbon)
+                            # Calculate conversion climate impact
+                            pw_conv.emissions(self.electricity.ems, self.carbon)
+                            # Create a copy of distribution class for the specific pathway
+                            pw_dist = copy.deepcopy(dist_cls)
+                            # Calculate distribution cost
+                            pw_dist.economics(pw_conv.gas_type, pw_conv.mode, pw_conv.gas_hr, pw_conv.gas_yr, self.electricity.price_base, self.lifetime, self.discount)
+                            # Calculate distribution climate impact
+                            pw_dist.emissions()
+                            # Create a copy of distribution class for the specific pathway
+                            pw_use = copy.deepcopy(use_cls)
+                            # Calculate end-use cost (not implemented, could be used if we need storage etc. due to electricity/gas scenarios)
+                            use_lcoe = 0
+                            # pw_use.economics(pw_conv.gas_type)
+                            # Calculate end-use climate impact
+                            use_nci = 0
+                            # Calculate distributed LCOE and NCI
+                            total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
+                            total_nci =  pw_conv.prod_nci + pw_dist.dist_nci                    
+                            # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
+                            pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff)
+                            pw_use.competitiveness(alternatives_sens)
+                            # Store pathway data
+                            pathway = f"{conv_name}__{dist_name}__{use_name}"
+                            pathways_sens[pathway] = {
+                                'LCOE': total_lcoe,
+                                # 'NCI': total_nci,
+                                'CAC': pw_use.pw_cac,
+                                'CAC per BG': pw_use.pw_cac_bg,
+                                # 'BCMP': pw_use.pw_d_ems_bg,
+                                'a-CAC (EL)': pw_use.acacs[0],
+                                'a-CAC (e-H2)': pw_use.acacs[1],
+                                'a-CAC (e-CH4)': pw_use.acacs[2],
+                                'BCI (EL)': pw_use.bci[0],
+                                'BCI (e-H2)': pw_use.bci[1],
+                                'BCI (e-CH4)': pw_use.bci[2],
+                                # 'Conversion': pw_conv,
+                                # 'Distribution': pw_dist,
+                                # 'End-use': pw_use
+                            }
+                            
+                            # Store in main dictionary
+                            key = f'EP: {ep}, CV: {cv}'
+                            if key not in self.total_sens:
+                                self.total_sens[key] = {}   # Prepare a sub-dictionary
+                            self.total_sens[key][pathway] = pathways_sens[pathway][kpi]
+                                            
+        # Restore original values
+        self.electricity.price_base = scen_ep_base # [€/MWh]
+        self.electricity.price_flex = scen_ep_flex # [€/MWh]
+        self.carbon.co2_value = scen_co2_value # [€/tCO2eq]
+        self.carbon.mpc_value = scen_mpc_value # [€/tMPC]
+        
+        
+        # Plot values for each defined end-use
+        # for eu in range(len(uses)):
+            
+                
         
                 
 

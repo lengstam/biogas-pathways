@@ -54,16 +54,11 @@ Comments:
         - Could assume newly constructed plants w/ CCS in 2050? But existing plants in 2025? Unfair?
         - See e.g. Skribbe et al., 2024: decommissioning/retrofit current plants in near future
         - Could have it as a sort of sensitivity analysis, showing both w/ and w/o new infrastructure costs when relevant?
-    - What about comparing with other low-carbon options?
-        - Could have CACfossil and CAC-LC?
     - Could be interesting to keep end-uses separate and investigate H2 vs. CH4 for each of them individually?
         - But probably makes them the main focus. Do we want that?
     - Should the cost of DAC also be linked to the carbon scenario? e-methanol should be cheaper e.g?
-    - Maybe operational flexibility should be part of the conversion pathway rather than a background scenario?
-        - Would be a way of implementing it only for the relevant (electricity consuming) technologies
     - Should CAC also be related to amount of biogas somehow? Does it impact the actual value?
     - Biogas storage could be double counted when included in economics funciton in reforming and pyrolysis, and for electrolysis in methanation!!!
-    - Power generation end-use issue with high costs and large emission reductions...
     - Hydrogen/methane storage after conversion may be needed for flexible operation?
         - If implemented, it should impact distribution, which is now based on higher hourly rates for flex systems
         - Currently only biogas/biomethane storage before is assumed
@@ -87,6 +82,10 @@ Comments:
     - BCI: methanation can be cheapest, but not lowest emissions and thus higher CAC
         - Solution: base emission reduction on biogas input???
         - Or something about system excpansion/credits for extra production?
+    - Why is BCMP lower for MP than for SMR? (should be highest?)
+    - Why is BCMP lower for MET than for UP except for shipping?
+    - Should the low-carbon alternative only consider electrification and the same gas+
+        - I.e. only compare H2 pathways to e-H2?
 """
 
 from itertools import product
@@ -94,6 +93,7 @@ from scenario_simulation import Scenario
 import plotting as plot
 import other
 import pandas as pd
+import kpis as kpi
 
 """ Defining technological pathways """
 # Methane conversion technologies
@@ -116,7 +116,7 @@ distribution = ['road_liq','road_cmp','grid_ext']
 
 # End-uses
     # Transport: heavy-duty road (hdr), maritime shipping (shp), aviation? (avi)
-    # Industry: heat (ht, not implemented!), steel (stl), ammonia/fertilizer (nh3), methanol (meoh)
+    # Industry: heat (iht, not implemented!), steel (stl), ammonia/fertilizer (nh3), methanol (meoh)
     # Electricity: balancing/peak demand (pow), combined heat and power (chp)
     
 end_use = ['hdr','nh3','meoh','pow','shp']#,'chp','stl']
@@ -223,14 +223,15 @@ results_acac_meth = other.dict_to_df(opt_pw_acac_meth, 'a-CAC (e-CH4)')
 
 """ Plotting """
 # Plot cost vs. emissions difference
-scen_plot = [] # Define specific scenario parameters to highlight
+scen_plot = ['lrg','h2','li','hgh','lt'] # Define specific scenario parameters to highlight
 pw_plot = [] # Define specific pathways to highlight
-plot.cost_ems(scenarios, scen_plot, pw_plot)
+plot.cost_ems(scenarios, scen_plot, pw_plot, excl=[])
 
 # Plot CAC vs. BCMP
 scen_plot = [] # Define specific scenario parameters to highlight
 pw_plot = [] # Define specific pathways to highlight
-plot.cac_ems(scenarios, scen_plot, pw_plot)
+plot.cac_ems(scenarios, scen_plot, pw_plot, excl=['lt']) # Short term
+plot.cac_ems(scenarios, scen_plot, pw_plot, excl=['st']) # Long term
 
 # Carbon abatement cost comparison (include CAC substitution/difference as another marker?)
 scen_plot = ['lrg','ch4','li','low','lng','st'] # Define specific scenario
@@ -260,7 +261,21 @@ plot.nci_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't ma
 # plot.lcoe_breakdown_single(scenarios, scen_plot, pw_plot)
 
 # Plot scenario matrix for selected end-use
-plot.scenario_matrix(scenarios, 'hpt')
+plot.scenario_matrix(results_cac, 'hdr', 'st')
+
+# Determine flexibility benefits (percentages) and plot (floating bar chart)
+flex_comp = kpi.flex_comp(scenarios, plot='yes')
+
+# Sensitivity analysis/break-even values
+# for scen in scenarios:
+#     scenarios[scen].sensitivity(uses=['hdr'], kpi='CAC', ep_min=0, ep_max=500, cv_min=0, cv_max=500)
+# Electricity price (fix all other scenarios)
+
+# Carbon value (fix all other scenarios)
+
+# Biogas cost
+
+# Technology CAPEX (which/how to?)
 
 
 

@@ -8,90 +8,90 @@ Created on Thu Jun 19 09:52:56 2025
 import matplotlib.pyplot as plt
 import numpy as np
 import math
+import matplotlib.lines as mlines
+from matplotlib.patches import Patch
 
 """ Plotting simulation results """
 
-def cost_ems(scenarios, scen_plot, pw_plot):
+def cost_ems(scenarios, scen_plot, pw_plot, excl):
     """
     """
-    fig = plt.subplots()
+    fig, ax = plt.subplots()
     plt.axhline(0, color='gray')
+    markers = {'hdr': 'o', 'shp': 'p', 'meoh': '^', 'nh3': 'd',
+        'stl': 's', 'iht': 'X', 'pow': '*', 'chp': 'P'}
     for scen in scenarios:
+        if excl and any(x in scenarios[scen].full_scenario for x in excl):
+            continue
         for pw in scenarios[scen].pathways:
             # Different markers per end-use
-            if pw.split('__')[2] == 'hdr':
-                marker = 'o'
-            elif pw.split('__')[2] == 'shp':
-                marker = 'p'
-            elif pw.split('__')[2] == 'meoh':
-                marker = '^'
-            elif pw.split('__')[2] == 'nh3':
-                marker = 'd'
-            elif pw.split('__')[2] == 'stl':
-                marker = 's'
-            elif pw.split('__')[2] == 'iht':
-                marker = 'X'
-            elif pw.split('__')[2] == 'pow':
-                marker = '*'
-            elif pw.split('__')[2] == 'chp':
-                marker = 'P'
+            end_use = pw.split('__')[2]              # Pick utilisation part of pathway
+            marker = markers.get(end_use, 'x')       # Default 'x' if not found
             if all(x in scenarios[scen].full_scenario for x in scen_plot) and (scen_plot or pw_plot):
                 if all(x in pw for x in pw_plot) and (scen_plot or pw_plot):
-                    plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['End-use'].pw_d_cost_bg, marker=marker, color='red', markersize=7)
+                    ax.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['End-use'].pw_d_cost_bg, marker=marker, color='red', markersize=7)
             # Define gas
             if 'upgr' in pw or 'meth' in pw:
                 color = 'forestgreen'
             elif 'smr' in pw or 'mp' in pw:
                 color = 'steelblue'
             # Plot
-            plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['End-use'].pw_d_cost_bg, marker=marker, color=color, markersize=5)
+            ax.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['End-use'].pw_d_cost_bg, marker=marker, color=color, markersize=5)
     plt.xlim(-1,0)
     plt.ylim(-250,500)
     plt.xlabel('Carbon abatement [tCO2eq/MWh biogas]')
     plt.ylabel('Cost difference [€/MWh biogas]')
     plt.grid(True)
+    # Legend
+    gas_patches = [Patch(facecolor="forestgreen", edgecolor="black", label="CH$_4$"),
+        Patch(facecolor="steelblue", edgecolor="black", label="H$_2$")]
+    marker_handles = [mlines.Line2D([], [], color="black", marker=m, linestyle="None", markersize=7, label=k.upper())
+        for k, m in markers.items()]
+    legend1 = ax.legend(handles=gas_patches, title="Gas type", loc="upper right")
+    ax.add_artist(legend1)  # keep this when adding a second legend
+    legend2 = ax.legend(handles=marker_handles, title="End-use sector", loc="upper left")
+    plt.tight_layout()
     plt.show()
     
 
-def cac_ems(scenarios, scen_plot, pw_plot):
+def cac_ems(scenarios, scen_plot, pw_plot, excl):
     """
     """
-    fig = plt.subplots()
+    fig, ax = plt.subplots()
     plt.axhline(0, color='gray')
+    markers = {'hdr': 'o', 'shp': 'p', 'meoh': '^', 'nh3': 'd',
+        'stl': 's', 'iht': 'X', 'pow': '*', 'chp': 'P'}
     for scen in scenarios:
+        if excl and any(x in scenarios[scen].full_scenario for x in excl):
+            continue
         for pw in scenarios[scen].pathways:
             # Different markers per end-use
-            if pw.split('__')[2] == 'hdr':
-                marker = 'o'
-            elif pw.split('__')[2] == 'shp':
-                marker = 'p'
-            elif pw.split('__')[2] == 'meoh':
-                marker = '^'
-            elif pw.split('__')[2] == 'nh3':
-                marker = 'd'
-            elif pw.split('__')[2] == 'stl':
-                marker = 's'
-            elif pw.split('__')[2] == 'iht':
-                marker = 'X'
-            elif pw.split('__')[2] == 'pow':
-                marker = '*'
-            elif pw.split('__')[2] == 'chp':
-                marker = 'P'
+            end_use = pw.split('__')[2]              # Pick utilisation part of pathway
+            marker = markers.get(end_use, 'x')       # Default 'x' if not found
             if all(x in scenarios[scen].full_scenario for x in scen_plot) and (scen_plot or pw_plot):
                 if all(x in pw for x in pw_plot) and (scen_plot or pw_plot):
-                    plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['CAC'], marker=marker, color='red', markersize=7)
+                    ax.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['CAC'], marker=marker, color='red', markersize=7)
             # Define gas
             if 'upgr' in pw or 'meth' in pw:
                 color = 'forestgreen'
             elif 'smr' in pw or 'mp' in pw:
                 color = 'steelblue'
             # Plot
-            plt.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['CAC'], marker=marker, color=color, markersize=5)
+            ax.plot(-scenarios[scen].pathways[pw]['End-use'].pw_d_ems_bg, scenarios[scen].pathways[pw]['CAC'], marker=marker, color=color, markersize=5)
     plt.xlim(-1,0)
     plt.ylim(-200,1000)
     plt.xlabel('Biogas climate mitigation potential [tCO2eq/MWh biogas]')
     plt.ylabel('Carbon abatement cost [€/tCO2eq]')
     plt.grid(True)
+    # Legend
+    gas_patches = [Patch(facecolor="forestgreen", edgecolor="black", label="CH$_4$"),
+        Patch(facecolor="steelblue", edgecolor="black", label="H$_2$")]
+    marker_handles = [mlines.Line2D([], [], color="black", marker=m, linestyle="None", markersize=7, label=k.upper())
+        for k, m in markers.items()]
+    legend1 = ax.legend(handles=gas_patches, title="Gas type", loc="upper right")
+    ax.add_artist(legend1)  # keep this when adding a second legend
+    legend2 = ax.legend(handles=marker_handles, title="End-use sector", loc="upper left")
+    plt.tight_layout()
     plt.show()
     
     
@@ -369,34 +369,61 @@ def lcoe_breakdown_single(scenarios, scen_plot, pw_plot):
                     plt.show()
     
     
-def scenario_matrix(scenarios, use):
+def scenario_matrix(results_cac, use, time):
     """
     Shows the preferred conversion technology in each background system scenario for a specific end-use.
     """
         
     # Define scenario alternatives (can text be on two rows?)
-    x_scenarios = ["CH4 grid - Small biogas", "CH4 grid - Large biogas", "H2 grid - Small biogas", "H2 grid - Large biogas"]
-    y_scenarios = ["Low electricity - Low carbon", "Low electricity - High carbon", "High electricity - Low carbon", "High electricity - High carbon"]
+    x_scenarios = ["ch4 sml", "ch4 lrg", "h2 sml", "h2 lrg"]
+    y_scenarios = ["li low", "li hgh", "hi low", "hi hgh"]
+
+    # x_scenarios = ["CH4 grid - Small biogas", "CH4 grid - Large biogas", "H2 grid - Small biogas", "H2 grid - Large biogas"]
+    # y_scenarios = ["Low electricity - Low carbon", "Low electricity - High carbon", "High electricity - Low carbon", "High electricity - High carbon"]
 
     # Need to find the data that should go below through analysis of "scenarios"!
+    
+    # Get values for chosen utilisation sector
+    cacs = results_cac[use]
+    i1 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1],' '+time])), None)
+    i2 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1],' '+time])), None)
+    i3 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1],' '+time])), None)
+    i4 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1],' '+time])), None)
+    i5 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1],' '+time])), None)
+    i6 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1],' '+time])), None)
+    i7 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1],' '+time])), None)
+    i8 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1],' '+time])), None)
+    i9 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1],' '+time])), None)
+    i10 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1],' '+time])), None)
+    i11 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1],' '+time])), None)
+    i12 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1],' '+time])), None)
+    i13 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1],' '+time])), None)
+    i14 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1],' '+time])), None)
+    i15 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1],' '+time])), None)
+    i16 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1],' '+time])), None)
 
-    # Matrix of preferred conversion techs
+    # Matrix of conversion techs
     preferred_techs = [
-        ["SMR", "e-SMR", "Methanation", "Upgrading"],
-        ["SMR", "SMR", "Methanation", "e-SMR"],
-        ["Upgrading", "SMR", "Methanation", "Upgrading"],
-        ["e-SMR", "e-SMR", "SMR", "Methanation"],
+        [cacs['Best pathway'][i1].split('__')[0], cacs['Best pathway'][i2].split('__')[0], cacs['Best pathway'][i3].split('__')[0], cacs['Best pathway'][i4].split('__')[0]],
+        [cacs['Best pathway'][i5].split('__')[0], cacs['Best pathway'][i6].split('__')[0], cacs['Best pathway'][i7].split('__')[0], cacs['Best pathway'][i8].split('__')[0]],
+        [cacs['Best pathway'][i9].split('__')[0], cacs['Best pathway'][i10].split('__')[0], cacs['Best pathway'][i11].split('__')[0], cacs['Best pathway'][i12].split('__')[0]],
+        [cacs['Best pathway'][i13].split('__')[0], cacs['Best pathway'][i14].split('__')[0], cacs['Best pathway'][i15].split('__')[0], cacs['Best pathway'][i16].split('__')[0]],
     ]
+    
+    # gas_type = preferred_techs.copy() # To get the same shape (changes previous!!!)
+    gas_type = [[0,0,0,0],
+                [0,0,0,0],
+                [0,0,0,0],
+                [0,0,0,0]
+                ]
+    for r in range(len(preferred_techs)):
+        for c in range(len(preferred_techs[r])):
+            if preferred_techs[r][c].split('_')[0] == ('upgr' or 'meth'):
+                gas_type[r][c] = 'CH4'
+            elif preferred_techs[r][c].split('_')[0] == ('smr' or 'mp' or 'elz'):
+                gas_type[r][c] = 'H2'
 
-    # Matrix of gas types (same shape, H2 or CH4)
-    gas_type = [
-        ["H2", "H2", "CH4", "CH4"],
-        ["H2", "H2", "CH4", "H2"],
-        ["CH4", "H2", "CH4", "CH4"],
-        ["H2", "H2", "H2", "CH4"],
-    ]
-
-    # Map gas type to colors
+    # Gas type to colors
     color_map = {"H2": "steelblue", "CH4": "forestgreen"}
 
     fig, ax = plt.subplots(figsize=(6, 6))
