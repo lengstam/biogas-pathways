@@ -1869,7 +1869,10 @@ class Trucks():
         self.alt_cac_el = self.cac # [€/tCO2eq]
         self.alt_d_cost_el = self.d_cost # [€/km]
         self.alt_d_ems_el = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_el = self.pw_cac - self.alt_cac_el # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_el > 0:
+            self.alt_cac_diff_el = self.pw_cac - self.alt_cac_el # Determine CAC difference
+        else:
+            self.alt_cac_diff_el = None
         self.alt_cost_diff_el = self.pw_d_cost - self.alt_d_cost_el # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_el = (self.alt_cost_diff_el / self.alt_d_cost_el) * 100 # [%]
         self.alt_ems_diff_el = (self.pw_d_ems - self.alt_d_ems_el) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -1885,7 +1888,10 @@ class Trucks():
         self.alt_cac_elz = self.cac # [€/tCO2eq]
         self.alt_d_cost_elz = self.d_cost # [€/km]
         self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_elz > 0:
+            self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference
+        else:
+            self.alt_cac_diff_elz = None
         self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
         self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -1901,7 +1907,10 @@ class Trucks():
         self.alt_cac_meth = self.cac # [€/tCO2eq]
         self.alt_d_cost_meth = self.d_cost # [€/km]
         self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_meth > 0:
+            self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference
+        else:
+            self.alt_cac_diff_meth = None
         self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
         self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -1914,6 +1923,7 @@ class Trucks():
         self.alt_diffs = [self.alt_cost_el, self.alt_cost_elz, self.alt_cost_meth]
         self.bci = [self.alt_bci_el, self.alt_bci_elz, self.alt_bci_meth]
         self.acacs = [self.alt_sub_el, self.alt_sub_elz, self.alt_sub_meth]
+        self.cac_diff = [self.alt_cac_diff_el, self.alt_cac_diff_elz, self.alt_cac_diff_meth]
         
 
 class Shipping():
@@ -2100,7 +2110,10 @@ class Shipping():
         self.alt_cac_elz = self.cac # [€/tCO2eq]
         self.alt_d_cost_elz = self.d_cost # [€/km]
         self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_elz > 0:
+            self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference
+        else:
+            self.alt_cac_diff_elz = None
         self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
         self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -2116,7 +2129,10 @@ class Shipping():
         self.alt_cac_meth = self.cac # [€/tCO2eq]
         self.alt_d_cost_meth = self.d_cost # [€/km]
         self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_meth > 0:
+            self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference
+        else:
+            self.alt_cac_diff_meth = None
         self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
         self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -2129,6 +2145,7 @@ class Shipping():
         self.alt_diffs = [None, self.alt_cost_elz, self.alt_cost_meth]
         self.bci = [None, self.alt_bci_elz, self.alt_bci_meth]
         self.acacs = [None, self.alt_sub_elz, self.alt_sub_meth]
+        self.cac_diff = [None, self.alt_cac_diff_elz, self.alt_cac_diff_meth]
         
         
 class Steel():
@@ -2266,7 +2283,10 @@ class Steel():
         self.alt_cac_elz = self.cac # [€/tCO2eq]
         self.alt_d_cost_elz = self.d_cost # [€/km]
         self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_elz > 0:
+            self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference
+        else:
+            self.alt_cac_diff_elz = None
         self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
         self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -2282,7 +2302,10 @@ class Steel():
         self.alt_cac_meth = self.cac # [€/tCO2eq]
         self.alt_d_cost_meth = self.d_cost # [€/km]
         self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_meth > 0:
+            self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference
+        else:
+            self.alt_cac_diff_meth = None
         self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
         self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -2295,6 +2318,7 @@ class Steel():
         self.alt_diffs = [None, self.alt_cost_elz, self.alt_cost_meth]
         self.bci = [None, self.alt_bci_elz, self.alt_bci_meth]
         self.acacs = [None, self.alt_sub_elz, self.alt_sub_meth]
+        self.cac_diff = [None, self.alt_cac_diff_elz, self.alt_cac_diff_meth]
 
 
 class Ammonia():
@@ -2473,7 +2497,10 @@ class Ammonia():
         self.alt_cac_elz = self.cac # [€/tCO2eq]
         self.alt_d_cost_elz = self.d_cost # [€/km]
         self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_elz > 0:
+            self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference
+        else:
+            self.alt_cac_diff_elz = None
         self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
         self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -2489,7 +2516,10 @@ class Ammonia():
         self.alt_cac_meth = self.cac # [€/tCO2eq]
         self.alt_d_cost_meth = self.d_cost # [€/km]
         self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_meth > 0:
+            self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference
+        else:
+            self.alt_cac_diff_meth = None
         self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
         self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -2502,6 +2532,7 @@ class Ammonia():
         self.alt_diffs = [None, self.alt_cost_elz, self.alt_cost_meth]
         self.bci = [None, self.alt_bci_elz, self.alt_bci_meth]
         self.acacs = [None, self.alt_sub_elz, self.alt_sub_meth]
+        self.cac_diff = [None, self.alt_cac_diff_elz, self.alt_cac_diff_meth]
 
 
 class Methanol():
@@ -2685,7 +2716,10 @@ class Methanol():
         self.alt_cac_elz = self.cac # [€/tCO2eq]
         self.alt_d_cost_elz = self.d_cost # [€/km]
         self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_elz > 0:
+            self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference
+        else:
+            self.alt_cac_diff_elz = None
         self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
         self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -2701,7 +2735,10 @@ class Methanol():
         self.alt_cac_meth = self.cac # [€/tCO2eq]
         self.alt_d_cost_meth = self.d_cost # [€/km]
         self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_meth > 0:
+            self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference
+        else:
+            self.alt_cac_diff_meth = None
         self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
         self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -2714,6 +2751,7 @@ class Methanol():
         self.alt_diffs = [None, self.alt_cost_elz, self.alt_cost_meth]
         self.bci = [None, self.alt_bci_elz, self.alt_bci_meth]
         self.acacs = [None, self.alt_sub_elz, self.alt_sub_meth]
+        self.cac_diff = [None, self.alt_cac_diff_elz, self.alt_cac_diff_meth]
         
         
 class Power():
@@ -2884,7 +2922,10 @@ class Power():
         self.alt_cac_elz = self.cac # [€/tCO2eq]
         self.alt_d_cost_elz = self.d_cost # [€/km]
         self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_elz > 0:
+            self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference
+        else:
+            self.alt_cac_diff_elz = None
         self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
         self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -2900,7 +2941,10 @@ class Power():
         self.alt_cac_meth = self.cac # [€/tCO2eq]
         self.alt_d_cost_meth = self.d_cost # [€/km]
         self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_meth > 0:
+            self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference
+        else:
+            self.alt_cac_diff_meth = None
         self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
         self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -2913,6 +2957,7 @@ class Power():
         self.alt_diffs = [None, self.alt_cost_elz, self.alt_cost_meth]
         self.bci = [None, self.alt_bci_elz, self.alt_bci_meth]
         self.acacs = [None, self.alt_sub_elz, self.alt_sub_meth]
+        self.cac_diff = [None, self.alt_cac_diff_elz, self.alt_cac_diff_meth]
             
         
 class CHP():
@@ -3167,7 +3212,10 @@ class CHP():
         self.alt_cac_elz = self.cac # [€/tCO2eq]
         self.alt_d_cost_elz = self.d_cost # [€/km]
         self.alt_d_ems_elz = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_elz > 0:
+            self.alt_cac_diff_elz = self.pw_cac - self.alt_cac_elz # Determine CAC difference
+        else:
+            self.alt_cac_diff_elz = None
         self.alt_cost_diff_elz = self.pw_d_cost - self.alt_d_cost_elz # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_elz = (self.alt_cost_diff_elz / self.alt_d_cost_elz) * 100 # [%]
         self.alt_ems_diff_elz = (self.pw_d_ems - self.alt_d_ems_elz) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -3183,7 +3231,10 @@ class CHP():
         self.alt_cac_meth = self.cac # [€/tCO2eq]
         self.alt_d_cost_meth = self.d_cost # [€/km]
         self.alt_d_ems_meth = self.d_ems # [tCO2eq/km]
-        self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference (THIS DOESN'T MAKE SENSE WHEN CAC IS NEGATIVE!!!)
+        if self.pw_cac > 0 or self.alt_cac_meth > 0:
+            self.alt_cac_diff_meth = self.pw_cac - self.alt_cac_meth # Determine CAC difference
+        else:
+            self.alt_cac_diff_meth = None
         self.alt_cost_diff_meth = self.pw_d_cost - self.alt_d_cost_meth # [€/km] Determine TCO difference
         self.alt_cost_diff_rel_meth = (self.alt_cost_diff_meth / self.alt_d_cost_meth) * 100 # [%]
         self.alt_ems_diff_meth = (self.pw_d_ems - self.alt_d_ems_meth) * 1000 # [kgCO2eq/km] Determine emission difference
@@ -3196,6 +3247,7 @@ class CHP():
         self.alt_diffs = [None, self.alt_cost_elz, self.alt_cost_meth]
         self.bci = [None, self.alt_bci_elz, self.alt_bci_meth]
         self.acacs = [None, self.alt_sub_elz, self.alt_sub_meth]
+        self.cac_diff = [None, self.alt_cac_diff_elz, self.alt_cac_diff_meth]
         
 
 

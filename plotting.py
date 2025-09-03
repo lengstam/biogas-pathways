@@ -10,6 +10,8 @@ import numpy as np
 import math
 import matplotlib.lines as mlines
 from matplotlib.patches import Patch
+import re
+import kpis
 
 """ Plotting simulation results """
 
@@ -462,6 +464,326 @@ def scenario_matrix(results_cac, use, time):
 
     plt.tight_layout()
     plt.show()
+    
+    
+def gas_switches(data, scenario):
+    """
+    Generates a horizontal bar chart showing CH4/H2 preference depending on electricity price in a given scenario
+    """
+    # Plot gas switches (horizontal bar chart)
+    # Extract data from dataframes
+    plot_data = data.loc[data['Scenario'].isin([scenario])]
+
+    tech_colors = {
+        'meth': 'forestgreen',
+        'smr': 'steelblue',
+        'upgr': 'forestgreen',
+        'mp': 'steelblue'
+    }
+
+    # Set max value for x-axis
+    x_max = math.ceil((max(plot_data['Break-even'].max())+1)/50) * 50  # adjust as needed
+
+    fig, ax = plt.subplots()
+
+    for i, row in plot_data.iterrows():
+        end_use = row['End use']
+        switches = row['Switches']
+        breakevens = row['Break-even']
+        gas_dom = row['Gas dominance']
+
+        left = 0  # start at x=0
+
+        if switches == 0 or len(gas_dom[0].split(' ')) <= 1: # If no switch, assume a single technology dominates
+            tech = gas_dom[0]
+            ax.barh(end_use, x_max, left=left, color=tech_colors[tech], zorder=2)
+        else:
+            for j in range(switches):
+                switch = gas_dom[j]
+                from_tech, to_tech = switch.split(' to ')
+                
+                # Bar for technology before the switch
+                ax.barh(end_use, breakevens[j]-left, left=left, color=tech_colors.get(from_tech, 'gray'), zorder=2)
+                left = breakevens[j]  # move left to the breakeven point
+
+            # After the last switch, extend bar to x_max with last technology
+            last_tech = gas_dom[-1].split(" to ")[-1]
+            ax.barh(end_use, x_max-left, left=left, color=tech_colors.get(last_tech, 'gray'), zorder=2)
+
+    # Legend
+    legend_handles = [
+    Patch(color="steelblue", label="Methane"),
+    Patch(color="forestgreen", label="Hydrogen")]
+    ax.legend(handles=legend_handles)
+
+    ax.set_xlim(0, x_max)
+    ax.set_xlabel('Break-even point [€/??]')
+    ax.set_ylabel('Utilisation sector')
+    ax.invert_yaxis()
+    plt.grid(True, axis='x', zorder=0)
+    plt.tight_layout()
+    plt.show()
+    
+    
+def ep_cv_heatmap(scenario_data, pathways, kpi="CAC", ncols=2, cmap="viridis", 
+                  shared_cbar=False, vmin=None, vmax=None):
+    """
+    Plot heatmaps for multiple pathways showing influence of EP and CV on a KPI.
+
+    Parameters
+    ----------
+    total_sens : dict
+        Dictionary structured as { "EP: x, CV: y": {pathway: kpi_value} }
+    pathways : list of str
+        List of pathway keys to plot
+    kpi_label : str, optional
+        Label for colorbar (e.g., 'CAC')
+    ncols : int, optional
+        Number of columns in subplot grid
+    cmap : str, optional
+        Colormap for heatmaps
+    shared_cbar : bool, optional
+        If True, use one shared colorbar across all plots
+    vmin, vmax : float, optional
+        Manual color scale limits. If None, values are determined automatically.
+    """
+    # --- Extract EP and CV ranges ---
+    ep_vals, cv_vals, data = [], [], {}
+    key_pattern = re.compile(r"EP:\s*(-?\d+),\s*CV:\s*(-?\d+)")
+
+    for key, subdict in scenario_data.items():
+        match = key_pattern.match(key)
+        if not match:
+            continue
+        ep = int(match.group(1))
+        cv = int(match.group(2))
+        ep_vals.append(ep)
+        cv_vals.append(cv)
+        for p in pathways:
+            if p in subdict:
+                data[(p, ep, cv)] = subdict[p]
+
+    ep_vals = sorted(set(ep_vals))
+    cv_vals = sorted(set(cv_vals))
+
+    # --- Setup subplot grid ---
+    nrows = math.ceil(len(pathways) / ncols)
+    fig, axes = plt.subplots(nrows=nrows, ncols=ncols, figsize=(6*ncols, 5*nrows), squeeze=False)
+
+    # Determine color limits if shared scale is requested
+    if shared_cbar and (vmin is None or vmax is None):
+        values = [v for (_, _, _), v in data.items() if not np.isnan(v)]
+        if values:
+            if vmin is None:
+                vmin = np.nanmin(values)
+            if vmax is None:
+                vmax = np.nanmax(values)
+
+    images = []
+    for idx, pathway in enumerate(pathways):
+        row, col = divmod(idx, ncols)
+        ax = axes[row, col]
+
+        # Build 2D grid for pathway
+        Z = np.full((len(cv_vals), len(ep_vals)), np.nan)
+        for i, cv in enumerate(cv_vals):
+            for j, ep in enumerate(ep_vals):
+                Z[i, j] = data.get((pathway, ep, cv), np.nan)
+
+        # Plot heatmap
+        im = ax.imshow(
+            Z, origin="lower",
+            extent=[min(ep_vals), max(ep_vals), min(cv_vals), max(cv_vals)],
+            aspect="auto", cmap=cmap,
+            vmin=vmin, vmax=vmax
+        )
+        images.append(im)
+
+        ax.set_title(pathway)
+        ax.set_xlabel("Electricity Price [€/MWh]")
+        ax.set_ylabel("Carbon Value [€/tCO₂eq]")
+
+        # Individual colorbar if not shared
+        if not shared_cbar:
+            fig.colorbar(im, ax=ax, label=kpi)
+
+    # Hide unused axes
+    for idx in range(len(pathways), nrows*ncols):
+        row, col = divmod(idx, ncols)
+        axes[row, col].axis("off")
+
+    # Shared colorbar
+    if shared_cbar and images:
+        cbar = fig.colorbar(images[0], ax=axes, orientation="vertical", fraction=0.025, pad=0.02)
+        cbar.set_label(kpi)
+
+    # plt.tight_layout()
+    plt.show()
+
+    
+def ep_cv_breakeven_points(scenario_data, use, kpi_label):
+    ep, cv, prefs = kpis.prep_ep_cv_data(scenario_data, use)
+
+    # Extract conversion tech only (first part of string)
+    conv_prefs = [p.split("__")[0] for p in prefs]
+
+    # Define colors
+    manual_colors = {
+        'upgr': 'seagreen',
+        'meth': 'springgreen',
+        'smr': 'teal',
+        'mp': 'lightseagreen'
+        }
+    unique_convs = list(set(conv_prefs))
+    conv_to_color = {conv: manual_colors.get(conv, "gray") for conv in unique_convs}
+
+    plt.figure(figsize=(8,6))
+    for conv in unique_convs:
+        idx = [i for i, p in enumerate(conv_prefs) if p == conv]
+        plt.scatter(
+            [ep[i] for i in idx],
+            [cv[i] for i in idx],
+            c=[conv_to_color[conv]],
+            label=conv,
+            s=40
+        )
+
+    plt.xlabel("Electricity price [€/MWh]")
+    plt.ylabel("Carbon value [€/tCO₂]")
+    # plt.title(f"Preferred conversion (lowest {kpi_label}) for end-use '{use}'")
+    plt.legend(title="Preferred conversion")
+    plt.show()
+
+
+def ep_cv_breakeven_grid(scenario_data, use, kpi_label):
+    ep, cv, prefs = kpis.prep_ep_cv_data(scenario_data, use)
+
+    # Extract conversion tech only (first part of string)
+    conv_prefs = [p.split("__")[0] for p in prefs]
+
+    # Build arrays for grid
+    ep_vals = sorted(set(ep))
+    cv_vals = sorted(set(cv))
+    EP, CV = np.meshgrid(ep_vals, cv_vals)
+
+    Z = np.empty_like(EP, dtype=object)  # to store winner strings
+
+    for i, cvv in enumerate(cv_vals):
+        for j, epp in enumerate(ep_vals):
+            try:
+                idx = ep.index(epp)  # find matching index
+                # but we need the pair (ep,cv) specifically:
+                indices = [k for k, (e, c) in enumerate(zip(ep, cv)) if e == epp and c == cvv]
+                if indices:
+                    Z[i, j] = conv_prefs[indices[0]]
+                else:
+                    Z[i, j] = None
+            except ValueError:
+                Z[i, j] = None
+
+    # Define colors
+    manual_colors = {
+        'upgr': 'seagreen',
+        'meth': 'springgreen',
+        'smr': 'teal',
+        'mp': 'lightseagreen'
+        }
+    unique_convs = list(set(conv_prefs))
+    conv_to_color = {conv: manual_colors.get(conv, "gray") for conv in unique_convs}
+    
+    # # Define manual colors if provided, else use colormap
+    # unique_convs = sorted(set([z for row in Z for z in row if z is not None]))
+    # if manual_colors:
+    #     conv_to_color = {conv: manual_colors.get(conv, "gray") for conv in unique_convs}
+    # else:
+    #     colors = plt.cm.Set2(np.linspace(0, 1, len(unique_convs)))
+    #     conv_to_color = dict(zip(unique_convs, colors))
+
+    # Map Z into integers for pcolormesh
+    conv_to_int = {conv: i for i, conv in enumerate(unique_convs)}
+    Z_int = np.full_like(EP, -1, dtype=int)
+    for i in range(Z.shape[0]):
+        for j in range(Z.shape[1]):
+            if Z[i, j] is not None:
+                Z_int[i, j] = conv_to_int[Z[i, j]]
+
+    cmap = plt.matplotlib.colors.ListedColormap([conv_to_color[c] for c in unique_convs])
+
+    plt.figure(figsize=(8,6))
+    plt.pcolormesh(EP, CV, Z_int, cmap=cmap, shading='auto')
+
+    # Add legend with pretty names if provided
+    labels = [conv for conv in unique_convs]
+    handles = [plt.Line2D([0], [0], marker='s', color='w',
+                          label=lab, markerfacecolor=conv_to_color[conv], markersize=12)
+               for conv, lab in zip(unique_convs, labels)]
+    plt.legend(handles=handles, title="Preferred technology", loc="best")
+    plt.xlabel("Electricity price [€/MWh]")
+    plt.ylabel("Carbon value [€/tCO₂]")
+    # plt.title(f"Preferred pathway (lowest {kpi_label}) for end-use '{end_use}'")
+    plt.show()
+
+    
+def bg_sensitivity(data, scenario, use, alts):
+    """
+    Generates a line chart showing Kpi variation depending on biogas price for a given scenario and end-use.
+    """
+    # Find KPI
+    kpi_label = data.columns[-1]
+    # Set colors
+    tech_colors = {
+        'upgr': 'seagreen',
+        'meth': 'springgreen',
+        'smr': 'teal',
+        'mp': 'lightseagreen'
+        }
+    # Find y axis limits
+    # data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label]
+    y_min = math.floor((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].min()+1)/100) * 100  # adjust as needed
+    y_max = math.ceil((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].max()+1)/100) * 100  # adjust as needed
+    # Get alt CAC values
+    alt_data = alts.loc[alts['Scenario'].isin([scenario])]
+    # Create plot
+    fig, ax = plt.subplots()
+    for c in data['Conversion'].unique():
+        # Determine conversion type
+        conv_tech = c.split('_')[0]
+        conv_op = c.split('_')[-1]
+        if conv_op == 'flex': # Do not plot flexible systems (for now)
+            continue
+        # Extract data from dataframes
+        # if c.split('_')[1] == 'el': HOW TO SPLIT SMR AND E-SMR???
+        conv_data = data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use]) & data['Conversion'].isin([c])]
+        bg_price = list(conv_data['Biogas price'])
+        bg_price = [int(re.findall(r'\d+', s)[-1]) for s in bg_price if re.findall(r'\d+', s)]
+        kpi_value = list(conv_data[f'{kpi_label}'])
+        # Plot line
+        ax.plot(bg_price, kpi_value, color=tech_colors[conv_tech], label=conv_tech)
+        
+    plt.axhline(alt_data['EL'].iloc[0], color='gold', label='el')
+    plt.axhline(alt_data['e-H2'].iloc[0], color='mediumpurple', label='e-H2')
+    plt.axhline(alt_data['e-CH4'].iloc[0], color='orange', label='e-CH4')
+    ax.set_ylabel(f'{kpi_label}')
+    ax.set_xlabel('Biogas price [€/MWh]')
+    ax.set_xlim(min(bg_price),max(bg_price))
+    ax.set_ylim(y_min,y_max)
+    plt.legend()
+    plt.grid(True)
+    plt.tight_layout()
+    plt.show()
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     
     
     

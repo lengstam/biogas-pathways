@@ -138,7 +138,34 @@ def flex_comp(scenarios, plot):
     return flex_comp
             
     
+def prep_ep_cv_data(scenario_data, use):
+    """Return arrays for EP, CV, and preferred pathway at each grid point"""
+    ep_values = []
+    cv_values = []
+    prefs = []
     
+    for key, path_dict in scenario_data.items():
+        ep = int(key.split(',')[0].split(':')[1])
+        cv = int(key.split(',')[1].split(':')[1])
+
+        # Check only pathways with the chosen end-use
+        kpis = {}
+        for p, v in path_dict.items():
+            if p.endswith(use) and v is not None:
+                conv_tech = p.split('__')[0].split('_')[0]
+                kpis[conv_tech] = v
+
+        # if not kpis:
+        #     continue
+
+        # Pick the conversion technology with lowest KPI
+        pref = min(kpis, key=kpis.get)
+
+        ep_values.append(ep)
+        cv_values.append(cv)
+        prefs.append(pref)
+
+    return ep_values, cv_values, prefs
     
     
     
