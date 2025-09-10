@@ -91,6 +91,10 @@ Comments:
         - Could make bar/line charts as I already have!
     - Consider separating SMR and e-SMR more clearly to be able to seaparate them also in plots!
         - Could do it without changing the model by making a temporary pathway string in the scenario and then changing it back?
+    - Implement LCCA
+        - NPC/lifetime emission reduction
+        - IS d_ems_mwh CORRECTLY CALCULATED??!!
+            - Do the achieved values make sense?
 """
 
 from itertools import product
@@ -101,6 +105,7 @@ import pandas as pd
 import kpis as kpi
 import matplotlib.pyplot as plt
 import math
+import os
 
 """ Defining technological pathways """
 # Methane conversion technologies
@@ -130,7 +135,7 @@ end_use = ['hdr','nh3','meoh','pow','shp']#,'chp','stl']
 
 """ Defining background system scenarios """
 # Biogas: small-scale (sml), large-scale (lrg)
-biogas = ['sml','lrg']
+biogas = ['lrg']
 # Gas: methane-based (ch4), hydrogen-based (h2), no grid (nan) methane as hydrogen carrier (ch4-h2; not implemented)
 gas = ['ch4','h2']
 # Electricity: low intermittency (li), high intermittency (hi) (currently only low/high prices)
@@ -148,7 +153,7 @@ all_scenarios = [list(i) for i in product(*options)]
 scenarios = {f"S{i}": Scenario(f"Scenario {i}", *scen, conversion, distribution, end_use) for i, scen in enumerate(all_scenarios, start=1)}
 # Create dataframes for optimal pathway storage {scenario: {end-use: (pathway, KPI)}}
 opt_pw_cac = {} # Optimum based on CAC
-opt_pw_cac_bg = {} # Optimum based on NCI
+opt_pw_lcca = {} # Optimum based on NCI
 opt_pw_bcmp = {} # Optimum based on BCMP
 opt_pw_bci_el = {} # Optimum based on BCI
 opt_pw_bci_elz = {} # Optimum based on BCI
@@ -159,12 +164,14 @@ opt_pw_dcac_meth = {} # Optimum based on a-CAC
 
 """ Analysis """
 # Run simulation
+print('Analyzing scenarios')
 for name, scen in scenarios.items():
+    # print(f"Analyzing {scen.name}/{len(scenarios)}", end="\r", flush=True)
     # Analyze pathway performance in each scenario
     scen.analysis(cac_mode='opex')
     # Save scenario descriptions
     opt_pw_cac[scen.describe()] = {}
-    opt_pw_cac_bg[scen.describe()] = {}
+    opt_pw_lcca[scen.describe()] = {}
     opt_pw_bcmp[scen.describe()] = {}
     opt_pw_bci_el[scen.describe()] = {}
     opt_pw_bci_elz[scen.describe()] = {}
@@ -181,10 +188,10 @@ for name, scen in scenarios.items():
         if min_cac is None or cac < min_cac[1]:
             opt_pw_cac[scen.describe()][end_use] = (path, cac)
         # CAC-BG analysis (replace with other KPI?)
-        cac_bg = kpis.get('CAC per BG') # Store NCI
-        min_cac_bg = opt_pw_cac_bg[scen.describe()].get(end_use) # Current minimum CAC_BG
-        if min_cac_bg is None or cac_bg < min_cac_bg[1]:
-            opt_pw_cac_bg[scen.describe()][end_use] = (path, cac_bg)
+        lcca = kpis.get('LCCA') # Store LCCA
+        min_lcca = opt_pw_lcca[scen.describe()].get(end_use) # Current minimum LCCA
+        if min_lcca is None or lcca < min_lcca[1]:
+            opt_pw_lcca[scen.describe()][end_use] = (path, lcca)
         # BCMP analysis
         bcmp = kpis.get('BCMP') # Store NCI
         max_bcmp = opt_pw_bcmp[scen.describe()].get(end_use) # Current maximum BCMP
@@ -204,7 +211,7 @@ for name, scen in scenarios.items():
         if min_bci_meth is None or bci_meth < min_bci_meth[1]:
             opt_pw_bci_meth[scen.describe()][end_use] = (path, bci_meth)
         # a-CAC analysis
-        dcac_el = kpis.get('CAC deff (EL)') # Store a-CAC
+        dcac_el = kpis.get('CAC diff (EL)') # Store a-CAC
         dcac_elz = kpis.get('CAC diff (e-H2)') # Store a-CAC
         dcac_meth = kpis.get('CAC diff (e-CH4)') # Store a-CAC
         min_dcac_el = opt_pw_dcac_el[scen.describe()].get(end_use) # Current minimum CAC
@@ -219,7 +226,7 @@ for name, scen in scenarios.items():
             
 # Create dataframes per end-use
 results_cac = other.dict_to_df(opt_pw_cac, 'CAC')
-results_cac_bg = other.dict_to_df(opt_pw_cac_bg, 'CAC-BG')
+results_lcca = other.dict_to_df(opt_pw_lcca, 'LCCA')
 results_bcmp = other.dict_to_df(opt_pw_bcmp, 'BCMP')
 results_bci_el = other.dict_to_df(opt_pw_bci_el, 'BCI (EL)')
 results_bci_elz = other.dict_to_df(opt_pw_bci_elz, 'BCI (e-H2)')
@@ -230,15 +237,20 @@ results_dcac_meth = other.dict_to_df(opt_pw_dcac_meth, 'CAC diff (e-CH4)')
 
 """ Plotting """
 # Plot cost vs. emissions difference
-scen_plot = ['lrg','h2','li','hgh','lt'] # Define specific scenario parameters to highlight
-pw_plot = [] # Define specific pathways to highlight
-plot.cost_ems(scenarios, scen_plot, pw_plot, excl=[])
+# scen_plot = ['lrg','h2','li','hgh','lt'] # Define specific scenario parameters to highlight
+# pw_plot = [] # Define specific pathways to highlight
+# plot.cost_ems(scenarios, scen_plot, pw_plot, excl=[])
 
 # Plot CAC vs. BCMP
-scen_plot = [] # Define specific scenario parameters to highlight
+# scen_plot = [] # Define specific scenario parameters to highlight
+# pw_plot = [] # Define specific pathways to highlight
+# plot.cac_ems(scenarios, scen_plot, pw_plot, excl=['lt']) # Short term
+# plot.cac_ems(scenarios, scen_plot, pw_plot, excl=['st']) # Long term
+
+# Plot NPC vs. BCMP (nominator and demoninator for LAC)
+scen_plot = ['h2','li','hgh','lt'] # Define specific scenario parameters to highlight
 pw_plot = [] # Define specific pathways to highlight
-plot.cac_ems(scenarios, scen_plot, pw_plot, excl=['lt']) # Short term
-plot.cac_ems(scenarios, scen_plot, pw_plot, excl=['st']) # Long term
+plot.npc_ems(scenarios, scen_plot, pw_plot, excl=[])
 
 # Carbon abatement cost comparison (include CAC substitution/difference as another marker?)
 scen_plot = ['lrg','ch4','li','low','lng','st'] # Define specific scenario
@@ -251,13 +263,13 @@ eu_plot = ['hdr'] # Define specific end-use
 plot.alt_comp(scenarios, scen_plot, eu_plot)
 
 # Plot cost breakdown for selected scenario [biogas+conversion+distribution+carbon]
-scen_plot = ['sml','ch4','hi','low','lng','st'] # Define scenario
+scen_plot = ['lrg','ch4','hi','low','lng','st'] # Define scenario
 plot.lcoe_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
 scen_plot = ['lrg','h2','li','hgh','lng','lt'] # Define scenario
 plot.lcoe_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
 
 # Plot emissions breakdown for selected scenario [biogas+conversion+distribution+carbon]
-scen_plot = ['sml','ch4','hi','low','lng','st'] # Define scenario
+scen_plot = ['lrg','ch4','hi','low','lng','st'] # Define scenario
 plot.nci_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
 # scen_plot = ['lrg','h2','li','hgh','lng','lt'] # Define scenario (no difference as of now)
 # plot.nci_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
@@ -268,28 +280,32 @@ plot.nci_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't ma
 # plot.lcoe_breakdown_single(scenarios, scen_plot, pw_plot)
 
 # Plot scenario matrix for selected end-use
-plot.scenario_matrix(results_cac, 'hdr', 'st')
+plot.scenario_matrix(results_lcca, 'hdr', '')
 
 # Determine flexibility benefits (percentages) and plot (floating bar chart)
 flex_comp = kpi.flex_comp(scenarios, plot='yes')
 
 # Sensitivity analysis/break-even values
-sens_kpi = 'CAC'
+sens_kpi = 'LCCA'
 sens_use = 'hdr'
-sens_scens = ['Scenario 28']
+sens_scens = ['Scenario 12']
 ep_breakeven = pd.DataFrame()
 cv_breakeven = pd.DataFrame()
 bg_sens = pd.DataFrame()
 alt_cacs = pd.DataFrame()
 ep_cv_breakeven = {}
+count = 1
 for scen in scenarios: # Run sensitivity analysis for all scenarios
     if scenarios[scen].name in sens_scens:    
+        print(f"Conducting sensitivity analysis on scenario {count}/{len(sens_scens)}", end="\r", flush=True)
         scenarios[scen].sensitivity(uses=[sens_use], kpi=sens_kpi, ep_min=0, ep_max=500, cv_min=0, cv_max=500, bg_min=0, bg_max=100) 
         ep_breakeven = pd.concat([ep_breakeven, scenarios[scen].be_ep_value])
         cv_breakeven = pd.concat([cv_breakeven, scenarios[scen].be_cv_value])
         bg_sens = pd.concat([bg_sens, scenarios[scen].bg_sens])
-        alt_cacs = pd.concat([alt_cacs, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].pathways[next(iter(scenarios[scen].pathways))]['End-use'].alt_cac_el], 'e-H2': [scenarios[scen].pathways[next(iter(scenarios[scen].pathways))]['End-use'].alt_cac_elz], 'e-CH4': [scenarios[scen].pathways[next(iter(scenarios[scen].pathways))]['End-use'].alt_cac_meth]})])
-        ep_cv_breakeven[scenarios[scen].name] = scenarios[scen].total_sens    
+        alt_path = next((p for p in scenarios[scen].pathways if p.split("__")[-1] == sens_use), None)
+        alt_cacs = pd.concat([alt_cacs, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_el], 'e-H2': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_elz], 'e-CH4': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_meth]})])
+        ep_cv_breakeven[scenarios[scen].name] = scenarios[scen].total_sens   
+        count += 1
 # Electricity price conversion switches
 plot.gas_switches(ep_breakeven, sens_scens[0])
 # Carbon value conversion switches

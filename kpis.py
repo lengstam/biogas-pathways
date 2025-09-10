@@ -44,6 +44,35 @@ def lcoe(energy, capex, opex, income, lt, dr):
     lcoe = (capex + op) / en
     
     return lcoe
+
+
+def npc(capex, opex, income, lt, dr):
+    """
+    Calculates the net present cost
+
+    Parameters
+    ----------
+    capex : TYPE
+        DESCRIPTION.
+    opex : TYPE
+        DESCRIPTION.
+    lifetime : TYPE
+        DESCRIPTION.
+    discount : TYPE
+        DESCRIPTION.
+
+    Returns
+    -------
+    npc : float
+        Net present cost [€]
+
+    """
+    op = 0
+    for i in range(1,lt+1):
+        op += (opex - income) / ((1+dr)**i)
+    npc = (capex + op)
+    
+    return npc
     
     
 def flex_comp(scenarios, plot):

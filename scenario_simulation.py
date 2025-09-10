@@ -554,22 +554,29 @@ class Scenario():
                     pw_use = copy.deepcopy(use_cls)
                     # Calculate end-use cost (not implemented, could be used if we need storage etc. due to electricity/gas scenarios)
                     use_lcoe = 0
+                    use_npc = 0
                     # pw_use.economics(pw_conv.gas_type)
                     # Calculate end-use climate impact
                     use_nci = 0
-                    # Calculate distributed LCOE and NCI
+                    use_nci_life = 0
+                    # Calculate distributed LCOE, NCI, NPC and lifetime NCI
                     total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
-                    total_nci =  pw_conv.prod_nci + pw_dist.dist_nci                    
+                    total_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
+                    total_npc = pw_conv.prod_npc + pw_dist.dist_npc
+                    total_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life
                     # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
-                    pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff)
+                    pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff, total_npc, total_nci_life, pw_conv.gas_yr, self.lifetime)
                     pw_use.competitiveness(self.alternatives)
                     # Store pathway data
                     pathway = f"{conv_name}__{dist_name}__{use_name}"
                     self.pathways[pathway] = {
                         'LCOE': total_lcoe,
+                        'NPC': total_npc,
                         'NCI': total_nci,
+                        'NCI life': total_nci_life,
+                        'Avoided CO2': pw_use.pw_co2_avoided,
                         'CAC': pw_use.pw_cac,
-                        'CAC per BG': pw_use.pw_cac_bg,
+                        'LCCA': pw_use.pw_lcca,
                         'BCMP': pw_use.pw_d_ems_bg,
                         'CAC diff (EL)': pw_use.cac_diff[0],
                         'CAC diff (e-H2)': pw_use.cac_diff[1],
@@ -660,19 +667,23 @@ class Scenario():
                         # pw_use.economics(pw_conv.gas_type)
                         # Calculate end-use climate impact
                         use_nci = 0
-                        # Calculate distributed LCOE and NCI
+                        # Calculate distributed LCOE, NCI, NPC and lifetime NCI
                         total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
-                        total_nci =  pw_conv.prod_nci + pw_dist.dist_nci                    
+                        total_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
+                        total_npc = pw_conv.prod_npc + pw_dist.dist_npc
+                        total_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life                   
                         # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
-                        pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff)
+                        pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff, total_npc, total_nci_life, pw_conv.gas_yr, self.lifetime)
                         pw_use.competitiveness(alternatives_be_ep)
                         # Store pathway data
                         pathway = f"{conv_name}__{dist_name}__{use_name}"
                         pathways_be_ep[pathway] = {
                             'LCOE': total_lcoe,
+                            'NPC': total_npc,
                             # 'NCI': total_nci,
+                            # 'NCI life': total_nci_life,
                             'CAC': pw_use.pw_cac,
-                            'CAC per BG': pw_use.pw_cac_bg,
+                            'LCCA': pw_use.pw_lcca,
                             # 'BCMP': pw_use.pw_d_ems_bg,
                             'CAC diff (EL)': pw_use.cac_diff[0],
                             'CAC diff (e-H2)': pw_use.cac_diff[1],
@@ -807,19 +818,23 @@ class Scenario():
                         # pw_use.economics(pw_conv.gas_type)
                         # Calculate end-use climate impact
                         use_nci = 0
-                        # Calculate distributed LCOE and NCI
+                        # Calculate distributed LCOE, NCI, NPC and lifetime NCI
                         total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
-                        total_nci =  pw_conv.prod_nci + pw_dist.dist_nci                    
+                        total_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
+                        total_npc = pw_conv.prod_npc + pw_dist.dist_npc
+                        total_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life                 
                         # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
-                        pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff)
+                        pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff, total_npc, total_nci_life, pw_conv.gas_yr, self.lifetime)
                         pw_use.competitiveness(alternatives_be_cv)
                         # Store pathway data
                         pathway = f"{conv_name}__{dist_name}__{use_name}"
                         pathways_be_cv[pathway] = {
                             'LCOE': total_lcoe,
+                            'NPC': total_npc,
                             # 'NCI': total_nci,
+                            # 'NCI life': total_nci_life,
                             'CAC': pw_use.pw_cac,
-                            'CAC per BG': pw_use.pw_cac_bg,
+                            'LCCA': pw_use.pw_lcca,
                             # 'BCMP': pw_use.pw_d_ems_bg,
                             'CAC diff (EL)': pw_use.cac_diff[0],
                             'CAC diff (e-H2)': pw_use.cac_diff[1],
@@ -961,19 +976,23 @@ class Scenario():
                             # pw_use.economics(pw_conv.gas_type)
                             # Calculate end-use climate impact
                             use_nci = 0
-                            # Calculate distributed LCOE and NCI
+                            # Calculate distributed LCOE, NCI, NPC and lifetime NCI
                             total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
-                            total_nci =  pw_conv.prod_nci + pw_dist.dist_nci                    
+                            total_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
+                            total_npc = pw_conv.prod_npc + pw_dist.dist_npc
+                            total_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life                    
                             # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
-                            pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff)
+                            pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff, total_npc, total_nci_life, pw_conv.gas_yr, self.lifetime)
                             pw_use.competitiveness(alternatives_sens)
                             # Store pathway data
                             pathway = f"{conv_name}__{dist_name}__{use_name}"
                             pathways_sens[pathway] = {
                                 'LCOE': total_lcoe,
+                                'NPC': total_npc,
                                 # 'NCI': total_nci,
+                                # 'NCI life': total_nci_life,
                                 'CAC': pw_use.pw_cac,
-                                'CAC per BG': pw_use.pw_cac_bg,
+                                'LCCA': pw_use.pw_lcca,
                                 # 'BCMP': pw_use.pw_d_ems_bg,
                                 'CAC diff': pw_use.cac_diff[0],
                                 'CAC diff': pw_use.cac_diff[1],
@@ -1053,19 +1072,23 @@ class Scenario():
                         # pw_use.economics(pw_conv.gas_type)
                         # Calculate end-use climate impact
                         use_nci = 0
-                        # Calculate distributed LCOE and NCI
+                        # Calculate distributed LCOE, NCI, NPC and lifetime NCI
                         total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
-                        total_nci =  pw_conv.prod_nci + pw_dist.dist_nci                    
+                        total_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
+                        total_npc = pw_conv.prod_npc + pw_dist.dist_npc
+                        total_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life                    
                         # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
-                        pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff)
+                        pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff, total_npc, total_nci_life, pw_conv.gas_yr, self.lifetime)
                         pw_use.competitiveness(alternatives_bg)
                         # Store pathway data
                         pathway = f"{conv_name}__{dist_name}__{use_name}"
                         pathways_bg[pathway] = {
                             'LCOE': total_lcoe,
+                            'NPC': total_npc,
                             # 'NCI': total_nci,
+                            # 'NCI life': total_nci_life,
                             'CAC': pw_use.pw_cac,
-                            'CAC per BG': pw_use.pw_cac_bg,
+                            'LCCA': pw_use.pw_lcca,
                             # 'BCMP': pw_use.pw_d_ems_bg,
                             'CAC diff (EL)': pw_use.cac_diff[0],
                             'CAC diff (e-H2)': pw_use.cac_diff[1],
