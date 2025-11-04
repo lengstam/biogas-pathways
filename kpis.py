@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import matplotlib.patches as mpatches
 
-def lcoe(energy, capex, opex, income, lt, dr):
+def lcoe(energy, capex, opex, income, disc_cost, disc_years, lt, dr):
     """
     Calculates the levelized cost of energy
 
@@ -36,17 +36,20 @@ def lcoe(energy, capex, opex, income, lt, dr):
         Levelised cost of energy [€/MWh]
 
     """
-    op = 0
-    en = 0
+    op = 0 # OPEX
+    en = 0 # Energy
+    dc = 0 # Discrete costs
     for i in range(1,lt+1):
         op += (opex - income) / ((1+dr)**i)
         en += energy / ((1+dr)**i)
-    lcoe = (capex + op) / en
+        if i in disc_years:
+            dc += disc_cost / ((1+dr)**i)
+    lcoe = (capex + op + dc) / en
     
     return lcoe
 
 
-def npc(capex, opex, income, lt, dr):
+def npc(capex, opex, income, disc_cost, disc_years, lt, dr):
     """
     Calculates the net present cost
 
@@ -67,10 +70,13 @@ def npc(capex, opex, income, lt, dr):
         Net present cost [€]
 
     """
-    op = 0
+    op = 0 # OPEX
+    dc = 0 # Discrete costs
     for i in range(1,lt+1):
         op += (opex - income) / ((1+dr)**i)
-    npc = (capex + op)
+        if i in disc_years:
+            dc += disc_cost / ((1+dr)**i)
+    npc = (capex + op + dc)
     
     return npc
     
@@ -172,6 +178,7 @@ def prep_ep_cv_data(scenario_data, use):
     ep_values = []
     cv_values = []
     prefs = []
+    all_data = []
     
     for key, path_dict in scenario_data.items():
         ep = int(key.split(',')[0].split(':')[1])
@@ -182,6 +189,9 @@ def prep_ep_cv_data(scenario_data, use):
         for p, v in path_dict.items():
             if p.endswith(use) and v is not None:
                 conv_tech = p.split('__')[0].split('_')[0]
+                if conv_tech == 'smr' and p.split('__')[0].split('_')[1] == 'el':
+                    conv_tech = 'e-smr'
+                # print(conv_tech)
                 kpis[conv_tech] = v
 
         # if not kpis:
@@ -189,12 +199,16 @@ def prep_ep_cv_data(scenario_data, use):
 
         # Pick the conversion technology with lowest KPI
         pref = min(kpis, key=kpis.get)
+        # print(pref)
+        # print(min(kpis))
 
         ep_values.append(ep)
         cv_values.append(cv)
         prefs.append(pref)
+        all_data.append(kpis)
+        
 
-    return ep_values, cv_values, prefs
+    return ep_values, cv_values, prefs, all_data
     
     
     

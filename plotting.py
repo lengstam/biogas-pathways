@@ -104,6 +104,13 @@ def npc_ems(scenarios, scen_plot, pw_plot, excl):
     plt.axhline(0, color='gray')
     markers = {'hdr': 'o', 'shp': 'p', 'meoh': '^', 'nh3': 'd',
         'stl': 's', 'iht': 'X', 'pow': '*', 'chp': 'P'}
+    conv_colors = {
+        'upgr': 'seagreen',
+        'meth': 'springgreen',
+        'smr': 'teal',
+        'e-smr': 'lightseagreen',
+        'mp': 'skyblue'
+        }
     for scen in scenarios:
         if excl and any(x in scenarios[scen].full_scenario for x in excl):
             continue
@@ -114,11 +121,13 @@ def npc_ems(scenarios, scen_plot, pw_plot, excl):
             if all(x in scenarios[scen].full_scenario for x in scen_plot) and (scen_plot or pw_plot):
                 if all(x in pw for x in pw_plot) and (scen_plot or pw_plot):
                     ax.plot(scenarios[scen].pathways[pw]['Avoided CO2']/1000000, scenarios[scen].pathways[pw]['NPC']/1000000, marker=marker, color='red', markersize=7)
-            # Define gas
-            if 'upgr' in pw or 'meth' in pw:
-                color = 'seagreen'
-            elif 'smr' in pw or 'mp' in pw:
-                color = 'lightseagreen'
+            # Define technology
+            conv_tech = pw.split('__')[0].split('_')[0]  # first part = conversion technology
+            if conv_tech == 'smr':
+                smr_type = pw.split('__')[0].split('_')[1]
+                if smr_type == 'el':
+                    conv_tech = 'e-smr'
+            color = conv_colors.get(conv_tech, 'gray')  # fallback = gray
             # Plot
             ax.plot(scenarios[scen].pathways[pw]['Avoided CO2']/1000000, scenarios[scen].pathways[pw]['NPC']/1000000, marker=marker, color=color, markersize=5)
     plt.xlim(0,1.5)
@@ -146,7 +155,8 @@ def npc_ems_split(scenarios, scen_plot, pw_plot, excl):
         'upgr': 'seagreen',
         'meth': 'springgreen',
         'smr': 'teal',
-        'mp': 'lightseagreen'
+        'e-smr': 'lightseagreen',
+        'mp': 'aquamarine'
         }
 
     # Get end-uses
@@ -174,6 +184,10 @@ def npc_ems_split(scenarios, scen_plot, pw_plot, excl):
 
                 # marker = markers.get(end_use, 'x')
                 conv_tech = pw.split('__')[0].split('_')[0]  # first part = conversion technology
+                if conv_tech == 'smr':
+                    smr_type = pw.split('__')[0].split('_')[1]
+                    if smr_type == 'el':
+                        conv_tech = 'e-smr'
                 color = conv_colors.get(conv_tech, 'gray')  # fallback = gray
 
                 if scen_plot and not all(x in scenarios[scen].full_scenario for x in scen_plot):
@@ -227,13 +241,124 @@ def npc_ems_split(scenarios, scen_plot, pw_plot, excl):
     # fig.legend(handles=gas_patches, loc="upper center", ncol=6, frameon=False)
     
     conv_patches = [Patch(facecolor=color, edgecolor="black", label=tech.upper()) for tech, color in conv_colors.items()]
-    legend1 = fig.legend(handles=conv_patches, title="Conversion technology", loc="upper center", ncol=4, frameon=False)
+    legend1 = fig.legend(handles=conv_patches, title="Conversion technology", loc="upper center", ncol=5, frameon=False)
     fig.add_artist(legend1)
 
     plt.tight_layout(rect=[0, 0, 1, 0.95])
     plt.show()
 
 
+def lcox_ems_split(scenarios, scen_plot, pw_plot, excl):
+    """
+    Create subplots per end-use showing LCOX vs Avoided CO2.
+    """
+    conv_colors = {
+        'upgr': 'seagreen',
+        'meth': 'springgreen',
+        'smr': 'teal',
+        'e-smr': 'lightseagreen',
+        'mp': 'aquamarine'
+        }
+
+    # Get end-uses
+    end_uses = sorted({pw.split('__')[2] for scen in scenarios for pw in scenarios[scen].pathways})
+    n = len(end_uses)
+    ncols = 3
+    nrows = (n + ncols - 1) // ncols  # round up
+
+    fig, axes = plt.subplots(nrows=nrows, ncols=ncols, figsize=(15, 10), sharex=True, sharey=False)
+    axes = axes.flatten()
+
+    # Get global min/max for axis limits
+    all_x, all_y = [], []
+
+    for i, end_use in enumerate(end_uses):
+        ax = axes[i]
+        ax.axhline(0, color='gray', linewidth=0.8)
+        use_y = []
+
+        for scen in scenarios:
+            if excl and any(x in scenarios[scen].full_scenario for x in excl):
+                continue
+            for pw in scenarios[scen].pathways:
+                if pw.split('__')[2] != end_use:
+                    continue  # only plot current end-use
+
+                # marker = markers.get(end_use, 'x')
+                conv_tech = pw.split('__')[0].split('_')[0]  # first part = conversion technology
+                if conv_tech == 'smr':
+                    smr_type = pw.split('__')[0].split('_')[1]
+                    if smr_type == 'el':
+                        conv_tech = 'e-smr'
+                color = conv_colors.get(conv_tech, 'gray')  # fallback = gray
+
+                if scen_plot and not all(x in scenarios[scen].full_scenario for x in scen_plot):
+                    continue
+                if pw_plot and not all(x in pw for x in pw_plot):
+                    continue
+
+                x = scenarios[scen].pathways[pw]['Avoided CO2'] / 1000000
+                y = scenarios[scen].pathways[pw]['LCOX']
+
+                # Store for global axis limits
+                all_x.append(x)
+                all_y.append(y)
+                use_y.append(y)
+
+                # Highlight selected scenarios
+                if scen_plot and all(x in scenarios[scen].full_scenario for x in scen_plot) \
+                    and pw_plot and all(x in pw for x in pw_plot):
+                        ax.plot(x, y, marker='o', color='red', markersize=5)
+                else:
+                    ax.plot(x, y, marker='o', color=color, markersize=5)
+
+
+        ax.set_title(end_use.upper())
+        ax.set_ylabel('LCOX [€/X]')
+        if max(use_y) < 10:
+            y_max = math.ceil(max(use_y)/1)*1
+        elif max(use_y) < 100:
+            y_max = math.ceil(max(use_y)/10)*10
+        elif max(use_y) < 1000:
+            y_max = math.ceil(max(use_y)/100)*100
+        elif max(use_y) < 10000:
+            y_max = math.ceil(max(use_y)/1000)*1000
+        ax.set_ylim(0,y_max)
+        ax.grid(True)
+
+    # Remove unused axes
+    for j in range(i+1, len(axes)):
+        fig.delaxes(axes[j])
+
+    # Apply axis limits
+    if all_x:# and all_y:
+        x_min, x_max = min(all_x), max(all_x)
+        # y_min, y_max = min(all_y), max(all_y)
+        for ax in axes[:n]:
+            ax.set_xlim(0, max(1.5, x_max * 1.05))
+            # ax.set_ylim(0, max(200, y_max * 1.05))
+
+    # Shared labels
+    fig.text(0.5, 0.01, 'Total climate mitigation potential [MtCO2eq]', ha='center')
+    # fig.text(0.01, 0.5, 'LCOX [€/X]', va='center', rotation='vertical')
+
+    # # Legend
+    # gas_patches = [
+    #     Patch(facecolor="seagreen", edgecolor="black", label="CH$_4$"),
+    #     Patch(facecolor="lightseagreen", edgecolor="black", label="H$_2$")
+    # ]
+    # marker_handles = [
+    #     mlines.Line2D([], [], color="black", marker=m, linestyle="None", markersize=7, label=k.upper())
+    #     for k, m in markers.items()
+    # ]
+    # fig.legend(handles=gas_patches, loc="upper center", ncol=6, frameon=False)
+    
+    conv_patches = [Patch(facecolor=color, edgecolor="black", label=tech.upper()) for tech, color in conv_colors.items()]
+    legend1 = fig.legend(handles=conv_patches, title="Conversion technology", loc="upper center", ncol=5, frameon=False)
+    fig.add_artist(legend1)
+
+    plt.tight_layout(rect=[0, 0, 1, 0.95])
+    plt.show()
     
     
 def cac_comp(scenarios, scen_plot, eu_plot):
@@ -332,7 +457,7 @@ def lcoe_breakdown(scenarios, scen_plot, use):
     plt.grid(True,zorder=1, axis='y')
     # plt.axhline(0, color='gray')
     pos_colors = ['seagreen','mediumseagreen','springgreen','teal','gray']#,'lightseagreen','mediumturquoise']
-    neg_colors = ['lightgrey']
+    neg_colors = ['lightgrey','mediumpurple']
     y = 0 # PW counter
     x_labels = []
     x_positions = []
@@ -366,7 +491,10 @@ def lcoe_breakdown(scenarios, scen_plot, use):
                 if sum(lcoh_data.values()) > max_lim:
                     max_lim = math.ceil(sum(lcoh_data.values())/100) * 100
                     
-                negative_data = {'Carbon income': scenarios[scen].pathways[pw]['Conversion'].lcoe_cdr_neg}
+                negative_data = {
+                    'Carbon income': scenarios[scen].pathways[pw]['Conversion'].lcoe_cdr_neg,
+                    'Oxygen': scenarios[scen].pathways[pw]['Conversion'].lcoe_o2
+                    }
                     
                 i = 0 # counter
                 bottom_neg = np.zeros(1)
@@ -623,6 +751,127 @@ def scenario_matrix(results_cac, use, time):
     plt.show()
     
     
+def scenario_matrix_techs(results_cac, use, time):
+    """
+    Shows the preferred conversion technology in each background system scenario for a specific end-use.
+    """
+        
+    # Define scenario alternatives (can text be on two rows?)
+    x_scenarios = ["ch4 st", "ch4 lt", "h2 st", "h2 lt"]
+    y_scenarios = ["li low", "li hgh", "hi low", "hi hgh"]
+
+    # x_scenarios = ["CH4 grid - Small biogas", "CH4 grid - Large biogas", "H2 grid - Small biogas", "H2 grid - Large biogas"]
+    # y_scenarios = ["Low electricity - Low carbon", "Low electricity - High carbon", "High electricity - Low carbon", "High electricity - High carbon"]
+
+    # Need to find the data that should go below through analysis of "scenarios"!
+    
+    # Get values for chosen utilisation sector
+    cacs = results_cac[use]
+    if time == ('st' or 'lt'): # Then plot should be based on gas, size, carbon, electricity
+        i1 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1],' '+time])), None)
+        i2 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1],' '+time])), None)
+        i3 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1],' '+time])), None)
+        i4 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1],' '+time])), None)
+        i5 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1],' '+time])), None)
+        i6 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1],' '+time])), None)
+        i7 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1],' '+time])), None)
+        i8 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1],' '+time])), None)
+        i9 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1],' '+time])), None)
+        i10 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1],' '+time])), None)
+        i11 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1],' '+time])), None)
+        i12 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1],' '+time])), None)
+        i13 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1],' '+time])), None)
+        i14 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1],' '+time])), None)
+        i15 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1],' '+time])), None)
+        i16 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1],' '+time])), None)
+    else:
+        i1 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1]])), None)
+        i2 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1]])), None)
+        i3 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1]])), None)
+        i4 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1]])), None)
+        i5 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1]])), None)
+        i6 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1]])), None)
+        i7 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1]])), None)
+        i8 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1]])), None)
+        i9 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1]])), None)
+        i10 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1]])), None)
+        i11 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1]])), None)
+        i12 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1]])), None)
+        i13 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1]])), None)
+        i14 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1]])), None)
+        i15 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1]])), None)
+        i16 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1]])), None)
+
+    # Matrix of conversion techs
+    preferred_techs = [
+        [cacs['Best pathway'][i1].split('__')[0], cacs['Best pathway'][i2].split('__')[0], cacs['Best pathway'][i3].split('__')[0], cacs['Best pathway'][i4].split('__')[0]],
+        [cacs['Best pathway'][i5].split('__')[0], cacs['Best pathway'][i6].split('__')[0], cacs['Best pathway'][i7].split('__')[0], cacs['Best pathway'][i8].split('__')[0]],
+        [cacs['Best pathway'][i9].split('__')[0], cacs['Best pathway'][i10].split('__')[0], cacs['Best pathway'][i11].split('__')[0], cacs['Best pathway'][i12].split('__')[0]],
+        [cacs['Best pathway'][i13].split('__')[0], cacs['Best pathway'][i14].split('__')[0], cacs['Best pathway'][i15].split('__')[0], cacs['Best pathway'][i16].split('__')[0]],
+    ]
+    
+    # gas_type = preferred_techs.copy() # To get the same shape (changes previous!!!)
+    tech_type = [[0,0,0,0],
+                [0,0,0,0],
+                [0,0,0,0],
+                [0,0,0,0]
+                ]
+    
+    # Conversion tech
+    for r in range(len(preferred_techs)):
+        for c in range(len(preferred_techs[r])):
+            tech_type[r][c] = preferred_techs[r][c].split('_')[0]
+            if preferred_techs[r][c].split('_')[0] == 'smr' and preferred_techs[r][c].split('_')[1] == 'el':
+                tech_type[r][c] = 'e-smr'
+
+    # Gas type to colors
+    # color_map = {"H2": "steelblue", "CH4": "forestgreen"}
+    color_map = {
+        'upgr': 'seagreen',
+        'meth': 'springgreen',
+        'smr': 'teal',
+        'e-smr': 'lightseagreen',
+        'mp': 'aquamarine'
+        }
+
+    fig, ax = plt.subplots(figsize=(6, 6))
+
+    # Draw background colors
+    for i in range(len(y_scenarios)):
+        for j in range(len(x_scenarios)):
+            ax.add_patch(
+                plt.Rectangle((j, i), 1, 1,
+                          facecolor=color_map[tech_type[i][j]],
+                          edgecolor="black")
+            )
+
+    # Set ticks
+    ax.set_xticks(np.arange(len(x_scenarios)) + 0.5)
+    ax.set_xticklabels(x_scenarios, rotation=45, ha="right")
+    ax.set_yticks(np.arange(len(y_scenarios)) + 0.5)
+    ax.set_yticklabels(y_scenarios)
+
+    # Adjust limits
+    ax.set_xlim(0, len(x_scenarios))
+    ax.set_ylim(0, len(y_scenarios))
+
+    ax.invert_yaxis()  # Optional: make first row at the top
+    # ax.set_xlabel("Scenario parameter X")
+    # ax.set_ylabel("Scenario parameter Y")
+
+    # Legend for colors
+    # from matplotlib.patches import Patch
+    # legend_elements = [Patch(facecolor="skyblue", edgecolor="black", label="H2"),
+    #                 Patch(facecolor="lightgreen", edgecolor="black", label="CH4")]
+    # ax.legend(handles=legend_elements, title="Gas type", loc="upper right")
+    conv_patches = [Patch(facecolor=color, edgecolor="black", label=tech.upper()) for tech, color in color_map.items()]
+    legend1 = fig.legend(handles=conv_patches, title="Conversion technology", loc="upper center", ncol=5, frameon=False)
+    fig.add_artist(legend1)
+
+    # plt.tight_layout()
+    plt.show()
+    
+    
 def gas_switches(data, scenario):
     """
     Generates a horizontal bar chart showing CH4/H2 preference depending on electricity price in a given scenario
@@ -632,11 +881,12 @@ def gas_switches(data, scenario):
     plot_data = data.loc[data['Scenario'].isin([scenario])]
 
     tech_colors = {
-        'meth': 'forestgreen',
-        'smr': 'steelblue',
-        'upgr': 'forestgreen',
-        'mp': 'steelblue'
-    }
+        'upgr': 'seagreen',
+        'meth': 'springgreen',
+        'smr': 'teal',
+        'e-smr': 'lightseagreen',
+        'mp': 'aquamarine'
+        }
 
     # Set max value for x-axis
     x_max = math.ceil((max(plot_data['Break-even'].max())+1)/50) * 50  # adjust as needed
@@ -813,7 +1063,7 @@ def ep_cv_breakeven_points(scenario_data, use, kpi_label):
 
 
 def ep_cv_breakeven_grid(scenario_data, use, kpi_label):
-    ep, cv, prefs = kpis.prep_ep_cv_data(scenario_data, use)
+    ep, cv, prefs, __ = kpis.prep_ep_cv_data(scenario_data, use)
 
     # Extract conversion tech only (first part of string)
     conv_prefs = [p.split("__")[0] for p in prefs]
@@ -843,7 +1093,8 @@ def ep_cv_breakeven_grid(scenario_data, use, kpi_label):
         'upgr': 'seagreen',
         'meth': 'springgreen',
         'smr': 'teal',
-        'mp': 'lightseagreen'
+        'e-smr': 'lightseagreen',
+        'mp': 'aquamarine'
         }
     unique_convs = list(set(conv_prefs))
     conv_to_color = {conv: manual_colors.get(conv, "gray") for conv in unique_convs}
@@ -880,19 +1131,92 @@ def ep_cv_breakeven_grid(scenario_data, use, kpi_label):
     # plt.title(f"Preferred pathway (lowest {kpi_label}) for end-use '{end_use}'")
     plt.show()
 
+
+def ep_cv_breakeven_grid_tot(scenario_data, uses, kpi_label):
+
+    n = len(uses)
+    m = 1
     
-def bg_sensitivity(data, scenario, use, alts):
+    if n > 3:
+        m = 2
+        n = n / 2
+    fig, axes = plt.subplots(m, n, sharex=True, sharey=True)
+
+    # Ensure axes iterable
+    if n == 1:
+        axes = [axes]
+
+    for ax, use in zip(axes, uses):
+        ep_cv_breakeven_grid_ax(ax, scenario_data, use, kpi_label)
+        ax.set_aspect('equal', adjustable='box')
+
+    plt.tight_layout()
+    plt.show()
+    
+
+def ep_cv_breakeven_grid_ax(ax, scenario_data, use, kpi_label):
+    ep, cv, prefs, __ = kpis.prep_ep_cv_data(scenario_data, use)
+
+    conv_prefs = [p.split("__")[0] for p in prefs]
+
+    # Build EP–CV grid
+    ep_vals = sorted(set(ep))
+    cv_vals = sorted(set(cv))
+    EP, CV = np.meshgrid(ep_vals, cv_vals)
+
+    Z = np.empty_like(EP, dtype=object)
+    for i, cvv in enumerate(cv_vals):
+        for j, epp in enumerate(ep_vals):
+            indices = [k for k, (e, c) in enumerate(zip(ep, cv)) if e == epp and c == cvv]
+            Z[i, j] = conv_prefs[indices[0]] if indices else None
+
+    # Colors
+    manual_colors = {
+        'upgr': 'seagreen', 'meth': 'springgreen',
+        'smr': 'teal', 'e-smr': 'lightseagreen', 'mp': 'aquamarine'
+    }
+    unique_convs = list(set(conv_prefs))
+    conv_to_color = {c: manual_colors.get(c, 'gray') for c in unique_convs}
+    conv_to_int = {c: i for i, c in enumerate(unique_convs)}
+
+    Z_int = np.full_like(EP, -1, dtype=int)
+    for i in range(Z.shape[0]):
+        for j in range(Z.shape[1]):
+            if Z[i, j] is not None:
+                Z_int[i, j] = conv_to_int[Z[i, j]]
+
+    cmap = plt.matplotlib.colors.ListedColormap([conv_to_color[c] for c in unique_convs])
+
+    im = ax.pcolormesh(EP, CV, Z_int, cmap=cmap, shading='auto')
+    ax.set_xlabel("Electricity price [€/MWh]")
+    ax.set_ylabel("Carbon value [€/tCO₂]")
+    ax.set_title(f"End-use: {use}")
+    
+    # ax.set_xlim(0, 200)
+    # ax.set_ylim(0, 500)
+    
+    # Legend
+    handles = [
+        plt.Line2D([0], [0], marker='s', color='w',
+                   label=tech, markerfacecolor=conv_to_color[tech], markersize=10)
+        for tech in unique_convs
+    ]
+    ax.legend(handles=handles, title="Preferred tech", fontsize=8)
+
+    
+def bg_sensitivity_cca(data, scenario, use, alts):
     """
-    Generates a line chart showing Kpi variation depending on biogas price for a given scenario and end-use.
+    Generates a line chart showing KPI variation depending on biogas price for a given scenario and end-use.
     """
     # Find KPI
-    kpi_label = data.columns[-1]
+    kpi_label = data.columns[-2]
     # Set colors
     tech_colors = {
         'upgr': 'seagreen',
         'meth': 'springgreen',
         'smr': 'teal',
-        'mp': 'lightseagreen'
+        'e-smr': 'lightseagreen',
+        'mp': 'aquamarine'
         }
     # Find y axis limits
     # data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label]
@@ -905,6 +1229,8 @@ def bg_sensitivity(data, scenario, use, alts):
     for c in data['Conversion'].unique():
         # Determine conversion type
         conv_tech = c.split('_')[0]
+        if conv_tech == 'smr' and c.split('_')[1] == 'el':
+            conv_tech = 'e-smr'
         conv_op = c.split('_')[-1]
         if conv_op == 'flex': # Do not plot flexible systems (for now)
             continue
@@ -929,6 +1255,106 @@ def bg_sensitivity(data, scenario, use, alts):
     plt.grid(True)
     plt.tight_layout()
     plt.show()
+    
+    
+def bg_sensitivity_lcoe(data, scenario, use, alts, split):
+    """
+    Generates line chart(s) showing LCOE variation depending on biogas price for a given scenario and end-use.
+    """
+    # Find KPI
+    kpi_label = data.columns[-1]
+    # Set colors
+    tech_colors = {
+        'upgr': 'seagreen',
+        'meth': 'springgreen',
+        'smr': 'teal',
+        'e-smr': 'lightseagreen',
+        'mp': 'aquamarine'
+        }
+    if split == 'yes' or split == 'Yes':
+        # Separate CH4 and H2 data
+        ch4_conv = [c for c in data['Conversion'].unique() if any(x in c for x in ['meth', 'upgr'])]
+        h2_conv = [c for c in data['Conversion'].unique() if any(x in c for x in ['smr', 'mp'])]
+
+        # Find y axis limits
+        # data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label]
+        y_min = math.floor((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].min()+1)/100) * 100  # adjust as needed
+        y_max = math.ceil((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].max()+1)/100) * 100  # adjust as needed
+        # Get alt CAC values
+        alt_data = alts.loc[alts['Scenario'].isin([scenario])]
+        # Create plot
+        fig, (ax1, ax2) = plt.subplots(1,2, sharey=True)
+        axes = {'Methane': ax1, 'Hydrogen': ax2}
+        for label, ax, tech_data in zip(['Methane', 'Hydrogen'], [ax1, ax2], [ch4_conv, h2_conv]):
+            for c in tech_data:
+                # Determine conversion type
+                conv_tech = c.split('_')[0]
+                if conv_tech == 'smr' and c.split('_')[1] == 'el':
+                    conv_tech = 'e-smr'
+                conv_op = c.split('_')[-1]
+                if conv_op == 'flex' or conv_op == 'h2flex': # Do not plot flexible systems (for now)
+                    continue
+                # Extract data from dataframes
+                conv_data = data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use]) & data['Conversion'].isin([c])]
+                bg_price = list(conv_data['Biogas price'])
+                bg_price = [int(re.findall(r'\d+', s)[-1]) for s in bg_price if re.findall(r'\d+', s)]
+                kpi_value = list(conv_data[f'{kpi_label}'])
+                # Plot line
+                ax.plot(bg_price, kpi_value, color=tech_colors[conv_tech], label=conv_tech)
+            
+            # if alt_data['EL'].iloc[0] != None:
+            #     plt.axhline(alt_data['EL'].iloc[0], color='gold', label='el')
+            if label == 'Hydrogen':
+                ax.axhline(alt_data['e-H2'].iloc[0], color='mediumpurple', label='e-H2')
+            elif label == 'Methane':
+                ax.axhline(alt_data['e-CH4'].iloc[0], color='orange', label='e-CH4')
+            ax.set_ylabel(f'{kpi_label}')
+            ax.set_xlabel('Biogas price [€/MWh]')
+            ax.set_xlim(min(bg_price),max(bg_price))
+            ax.set_ylim(y_min,y_max)
+            ax.legend()
+            ax.grid(True)
+        plt.tight_layout()
+        plt.show()
+        
+    else:
+        # Find y axis limits
+        # data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label]
+        y_min = math.floor((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].min()+1)/100) * 100  # adjust as needed
+        y_max = math.ceil((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].max()+1)/100) * 100  # adjust as needed
+        # Get alt CAC values
+        alt_data = alts.loc[alts['Scenario'].isin([scenario])]
+        # Create plot
+        fig, ax = plt.subplots()
+        for c in data['Conversion'].unique():
+            # Determine conversion type
+            conv_tech = c.split('_')[0]
+            if conv_tech == 'smr' and c.split('_')[1] == 'el':
+                conv_tech = 'e-smr'
+            conv_op = c.split('_')[-1]
+            if conv_op == 'flex': # Do not plot flexible systems (for now)
+                continue
+            # Extract data from dataframes
+            # if c.split('_')[1] == 'el': HOW TO SPLIT SMR AND E-SMR???
+            conv_data = data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use]) & data['Conversion'].isin([c])]
+            bg_price = list(conv_data['Biogas price'])
+            bg_price = [int(re.findall(r'\d+', s)[-1]) for s in bg_price if re.findall(r'\d+', s)]
+            kpi_value = list(conv_data[f'{kpi_label}'])
+            # Plot line
+            ax.plot(bg_price, kpi_value, color=tech_colors[conv_tech], label=conv_tech)
+            
+        # if alt_data['EL'].iloc[0] != None:
+        #     plt.axhline(alt_data['EL'].iloc[0], color='gold', label='el')
+        plt.axhline(alt_data['e-H2'].iloc[0], color='mediumpurple', label='e-H2')
+        plt.axhline(alt_data['e-CH4'].iloc[0], color='orange', label='e-CH4')
+        ax.set_ylabel(f'{kpi_label}')
+        ax.set_xlabel('Biogas price [€/MWh]')
+        ax.set_xlim(min(bg_price),max(bg_price))
+        ax.set_ylim(y_min,y_max)
+        plt.legend()
+        plt.grid(True)
+        plt.tight_layout()
+        plt.show()
     
     
     
