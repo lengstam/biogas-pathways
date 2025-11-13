@@ -27,6 +27,7 @@ To do:
     - Find better data for biogas storage, and consider how big the storage capacity should be
     - Investigate what a reasonable CO2 capture rate would be for the different end uses (if included)
     - LCOX: should vehicle costs be included? (are for HDR now...)
+    - Emissions from distribution (and end-use?)
     
 Comments:
     - Focus on energy carrier, not necessarily use, i.e. CH4 conversion to H2 at use site an option?
@@ -35,26 +36,18 @@ Comments:
             - But maye automatically inplied in some sectors, as mentioned?
     - Heat integration possible for on-site gas production (at demand)?
         - Also for upgrading before SMR/MP! (i.e. remove certain amount of heat cost/emissions)
-    - Greenfield or brownfield costs, especially for reference cases?
-        - Also size of plants? Does it make sense to assume that biogas fulfills only a fraction of the gas demand?
-        - Could assume newly constructed plants w/ CCS in 2050? But existing plants in 2025? Unfair?
-        - See e.g. Skribbe et al., 2024: decommissioning/retrofit current plants in near future
-        - Could have it as a sort of sensitivity analysis, showing both w/ and w/o new infrastructure costs when relevant?
-    - Should the cost of DAC also be linked to the carbon scenario? e-methanol should be cheaper e.g?
     - Hydrogen/methane storage after conversion may be needed for flexible operation?
         - If implemented, it should impact distribution, which is now based on higher hourly rates for flex systems
         - Currently only biogas/biomethane storage before is assumed
         - Also need to sort out BG storage for technologies where upgrading is not used before conversion (currently assuming a simple factor increase)
     - Post-conversion storage only necessary for road distribution? Or is it at all?
-    - Implement LCCA
-        - NPC/lifetime emission reduction
-        - IS d_ems_mwh CORRECTLY CALCULATED??!!
-            - Do the achieved values make sense?
     - Could use specific emission for methanol production, now based on CH4 consumption, but some carbon stays in MeOH!
         - Have done, but emissions will still come then the methanol is used, so going with old method for now
     - Should there be CCS also in reference system when including for end-use?
-    - Why does methanation perform worse using LCCA compared to CAC, also compared to upgrading?
-        - Methanaton should have higher avoided emissions than upgrading in end-use CCS cases, but it does not!
+    - For methanol, is CO2 double counted through CAPEX/OPEX and separate DAC cost?
+    - Does the H2flex methanation system even need H2 storage?
+        - Probably, if it's going to match the biogas flow
+        - But, then we should also include H2 compression?
         
         
 """
@@ -80,7 +73,7 @@ import os
 
 # Consider creating a separate list, and overall run, for the reference technologies?
 # Consider including operational flexibility as part of the conversion technologies instead of backgroud system!
-conversion = ['upgr_as_base','meth_bio_bg_pem_base','meth_bio_bg_pem_h2flex','smr_gf_bg_base','smr_el_bg_base','mp_pla_base']
+conversion = ['upgr_as_base', 'meth_bio_bg_pem_base', 'meth_bio_bg_pem_h2flex','smr_gf_bg_base','smr_el_bg_base','mp_pla_base']
 
 # Distribution technologies (to be implemented as part of gas infrastructure scenarios)
     # Road: compressed gas (road_cmp), liquefied gas (road_liq)
@@ -90,10 +83,10 @@ distribution = ['road_liq','road_cmp','grid_ext']
 
 # End-uses
     # Transport: heavy-duty road (hdr), maritime shipping (shp), aviation? (avi)
-    # Industry: heat (iht, not implemented!), steel (stl), ammonia/fertilizer (nh3), methanol (meoh)
+    # Industry: heat (iht, not implemented!), steel (stl), ammonia/fertilizer (nh3 or nh3_ccs), methanol (meoh or meoh_ccs)
     # Electricity: balancing/peak demand (pow), combined heat and power (chp)
     
-end_use = ['hdr','nh3','nh3_ccs','meoh','pow','shp']#,'chp','stl']
+end_uses = ['hdr','pow','nh3','nh3_ccs']
 
 """ Defining background system scenarios """
 # Biogas: small-scale (sml), large-scale (lrg)
@@ -112,7 +105,7 @@ time = ['st','lt']
 # Create a dictionary of scenario classes based on combinations of all included background system alternatives
 options = [biogas, gas, el, carbon, distance, time]
 all_scenarios = [list(i) for i in product(*options)]
-scenarios = {f"S{i}": Scenario(f"Scenario {i}", *scen, conversion, distribution, end_use) for i, scen in enumerate(all_scenarios, start=1)}
+scenarios = {f"S{i}": Scenario(f"Scenario {i}", *scen, conversion, distribution, end_uses) for i, scen in enumerate(all_scenarios, start=1)}
 # Create dataframes for optimal pathway storage {scenario: {end-use: (pathway, KPI)}}
 opt_pw_cac = {} # Optimum based on CAC
 opt_pw_lcca = {} # Optimum based on NCI
@@ -124,7 +117,7 @@ opt_pw_dcac_meth = {} # Optimum based on a-CAC
 
 """ Analysis """
 # Define analysis methodology
-cac_mode = 'opex' # capex/opex
+cac_mode = 'capex' # capex/opex
 # Run simulation
 print('Analyzing scenarios')
 for name, scen in scenarios.items():
@@ -219,7 +212,8 @@ plot.lcoe_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't m
 
 # Plot emissions breakdown for selected scenario [biogas+conversion+distribution+carbon]
 scen_plot = ['lrg','ch4','hi','low','srt','st'] # Define scenario
-plot.nci_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
+plot.nci_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter 
+plot.bcmp_prod_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter 
 # scen_plot = ['lrg','h2','li','hgh','lng','lt'] # Define scenario (no difference as of now)
 # plot.nci_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
 
@@ -229,16 +223,22 @@ plot.nci_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't ma
 # plot.lcoe_breakdown_single(scenarios, scen_plot, pw_plot)
 
 # Plot scenario matrix for selected end-use
-plot.scenario_matrix_techs(results_lcca, 'hdr', '')
-plot.scenario_matrix_techs(results_lcox, 'hdr', '')
+# plot.scenario_matrix_techs(results_lcca, 'hdr', '')
+# plot.scenario_matrix_techs(results_lcox, 'hdr', '')
+# plot.scenario_matrix_techs(results_bcmp, 'hdr', '')
+
+# Plot scenario matrix for all end-uses
+# plot.scenario_matrix_techs_tot(results_lcca, end_uses, '')
+plot.scenario_matrix_techs_tot(results_lcox, end_uses, '')
+# plot.scenario_matrix_techs_tot(results_bcmp, end_uses, '')
 
 # Determine flexibility benefits (percentages) and plot (floating bar chart)
 # flex_comp = kpi.flex_comp(scenarios, plot='yes')
 
 # Sensitivity analysis/break-even values
 sens_kpi = 'LCOX'
-sens_use = ['hdr','shp']
-sens_scens = ['Scenario 1','Scenario 12']
+sens_use = end_uses
+sens_scens = []#['Scenario 1','Scenario 2','Scenario 11','Scenario 12']
 ep_breakeven = pd.DataFrame()
 cv_breakeven = pd.DataFrame()
 bg_sens = pd.DataFrame()
@@ -248,7 +248,6 @@ ep_cv_breakeven = {}
 scen_count = 1
 for scen in scenarios: # Run sensitivity analysis for all scenarios
     if scenarios[scen].name in sens_scens:
-        scen_count += 1
         use_count = 1
         for uses in sens_use:
             print(f"Conducting sensitivity analysis on scenario {scen_count}/{len(sens_scens)}, end use {use_count}/{len(sens_use)}", end="\r", flush=True)
@@ -257,10 +256,11 @@ for scen in scenarios: # Run sensitivity analysis for all scenarios
             # cv_breakeven = pd.concat([cv_breakeven, scenarios[scen].be_cv_value])
             bg_sens = pd.concat([bg_sens, scenarios[scen].bg_sens])
             alt_path = next((p for p in scenarios[scen].pathways if p.split("__")[-1] == uses), None)
-            alt_cacs = pd.concat([alt_cacs, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_el], 'e-H2': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_elz], 'e-CH4': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_meth]})])
+            # alt_cacs = pd.concat([alt_cacs, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_el], 'e-H2': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_elz], 'e-CH4': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_meth]})])
             alt_lcoe = pd.concat([alt_lcoe, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].electricity.price_base], 'e-H2': [scenarios[scen].alternatives['elz_h2'].prod_lcoe], 'e-CH4': [scenarios[scen].alternatives['e-ch4'].prod_lcoe]})])
             ep_cv_breakeven[scenarios[scen].name] = scenarios[scen].total_sens   
             use_count += 1
+        scen_count += 1
 # Electricity price conversion switches
 # plot.gas_switches(ep_breakeven, sens_scens[0])
 # Carbon value conversion switches

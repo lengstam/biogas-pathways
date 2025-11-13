@@ -263,7 +263,10 @@ def lcox_ems_split(scenarios, scen_plot, pw_plot, excl):
     # Get end-uses
     end_uses = sorted({pw.split('__')[2] for scen in scenarios for pw in scenarios[scen].pathways})
     n = len(end_uses)
-    ncols = 3
+    if n > 4:
+        ncols = 3
+    else:
+        ncols = 2
     nrows = (n + ncols - 1) // ncols  # round up
 
     fig, axes = plt.subplots(nrows=nrows, ncols=ncols, figsize=(15, 10), sharex=True, sharey=False)
@@ -297,7 +300,7 @@ def lcox_ems_split(scenarios, scen_plot, pw_plot, excl):
                 if pw_plot and not all(x in pw for x in pw_plot):
                     continue
 
-                x = scenarios[scen].pathways[pw]['Avoided CO2'] / 1000000
+                x = scenarios[scen].pathways[pw]['BCMP']
                 y = scenarios[scen].pathways[pw]['LCOX']
 
                 # Store for global axis limits
@@ -335,11 +338,11 @@ def lcox_ems_split(scenarios, scen_plot, pw_plot, excl):
         x_min, x_max = min(all_x), max(all_x)
         # y_min, y_max = min(all_y), max(all_y)
         for ax in axes[:n]:
-            ax.set_xlim(0, max(1.5, x_max * 1.05))
+            ax.set_xlim(0, max(1.0, x_max * 1.05))
             # ax.set_ylim(0, max(200, y_max * 1.05))
 
     # Shared labels
-    fig.text(0.5, 0.01, 'Total climate mitigation potential [MtCO2eq]', ha='center')
+    fig.text(0.5, 0.01, 'Biogas climate mitigation potential [tCO2eq/MWh]', ha='center')
     # fig.text(0.01, 0.5, 'LCOX [€/X]', va='center', rotation='vertical')
 
     # # Legend
@@ -514,7 +517,7 @@ def lcoe_breakdown(scenarios, scen_plot, use):
     ax.set_xticks(x_positions)
     ax.set_xticklabels(x_labels, rotation=45, ha='right')
     # ax.set_ylim(min_lim,max_lim)
-    ax.set_ylim(-200,500)
+    ax.set_ylim(-200,400)
     ax.set_ylabel('LCOE [€/MWh]')
     # ax.set_xlabel(scen)
     ax.legend(loc='upper left')
@@ -560,7 +563,7 @@ def nci_breakdown(scenarios, scen_plot, use):
                 if sum(lcoh_data.values()) > max_lim:
                     max_lim = math.ceil(sum(lcoh_data.values())/100) * 100
                     
-                negative_data = {'Carbon utilisation': -scenarios[scen].pathways[pw]['Conversion'].nci_cdr_neg}
+                negative_data = {'Carbon storage': -scenarios[scen].pathways[pw]['Conversion'].nci_cdr_neg}
                     
                 i = 0 # counter
                 bottom_neg = np.zeros(1)
@@ -582,6 +585,72 @@ def nci_breakdown(scenarios, scen_plot, use):
     # ax.set_ylim(min_lim,max_lim)
     ax.set_ylim(-500,200)
     ax.set_ylabel('NCI [€/MWh]')
+    # ax.set_xlabel(scen)
+    ax.legend(loc='lower left')
+    plt.tight_layout()
+    plt.show()
+    
+    
+def bcmp_prod_breakdown(scenarios, scen_plot, use):
+    """
+    """
+    fig, ax = plt.subplots()
+    plt.grid(True,zorder=1, axis='y')
+    # plt.axhline(0, color='gray')
+    pos_colors = ['seagreen','mediumseagreen','teal','gray']#,'lightseagreen','mediumturquoise']
+    neg_colors = ['lightgrey']
+    y = 0 # PW counter
+    x_labels = []
+    x_positions = []
+    min_lim = 0
+    max_lim = 0
+    for scen in scenarios:
+        for pw in scenarios[scen].pathways:
+            if all(x in scenarios[scen].full_scenario for x in scen_plot):
+                # Only keep pathways with the chosen utilisation sector
+                if pw.split('__')[2] != use:
+                    continue
+                x_labels.append(pw.split('__')[0])
+                x_positions.append(y)
+                width = 0.5
+                lcoh_data = {
+                    'Biogas': scenarios[scen].pathways[pw]['Conversion'].bcmp_biogas,
+                    'Conversion': scenarios[scen].pathways[pw]['Conversion'].bcmp_el+scenarios[scen].pathways[pw]['Conversion'].bcmp_heat,
+                    'Distribution': scenarios[scen].pathways[pw]['Distribution'].bcmp_el+scenarios[scen].pathways[pw]['Distribution'].bcmp_fuel,
+                    'Carbon handling': scenarios[scen].pathways[pw]['Conversion'].bcmp_cdr
+                    }
+                bottom_pos = np.zeros(1)
+                    
+                i = 0 # counter
+                for boolean, lcoh_dat in lcoh_data.items():
+                    p = ax.bar(y, lcoh_dat, width, label=boolean if y == 0 else None, bottom=bottom_pos, color=pos_colors[i], zorder=2)
+                    bottom_pos += lcoh_dat
+                    i += 1
+                if sum(lcoh_data.values()) > max_lim:
+                    max_lim = math.ceil(sum(lcoh_data.values())/100) * 100
+                    
+                negative_data = {'Carbon storage': -scenarios[scen].pathways[pw]['Conversion'].bcmp_cdr_neg}
+                    
+                i = 0 # counter
+                bottom_neg = np.zeros(1)
+                for boolean, data in negative_data.items():
+                    p = ax.bar(y, data, width, label=boolean if y == 0 else None, bottom=bottom_neg, color=neg_colors[i],zorder=2)
+                    bottom_neg += data
+                    i += 1
+                if sum(negative_data.values()) < min_lim:
+                    min_lim = math.floor(sum(negative_data.values())/100) * 100
+
+                # Plot total values as markers
+                total_values = np.array([scenarios[scen].pathways[pw]['BCMP prod']])
+                ax.plot(y, total_values, ls='', marker='o', color='k', zorder=2)
+                    
+                y += 1
+                    
+    ax.set_xticks(x_positions)
+    ax.set_xticklabels(x_labels, rotation=45, ha='right')
+    # ax.set_ylim(min_lim,max_lim)
+    ax.set_ylim(-400,200)
+    ax.set_ylabel('BCMP prod [kgCO2eq/MWh biogas]')
     # ax.set_xlabel(scen)
     ax.legend(loc='lower left')
     plt.tight_layout()
@@ -872,6 +941,155 @@ def scenario_matrix_techs(results_cac, use, time):
     plt.show()
     
     
+def scenario_matrix_techs_tot(results_cac, uses, time):
+    """
+    Create one matrix subplot per end-use showing the preferred conversion tech
+    for different background system scenarios.
+    """
+
+    # --- Color scheme for conversion techs ---
+    color_map = {
+        'upgr': 'seagreen',
+        'meth': 'springgreen',
+        'smr': 'teal',
+        'e-smr': 'lightseagreen',
+        'mp': 'aquamarine'
+    }
+
+    # --- Determine subplot layout ---
+    n_uses = len(uses)
+    if n_uses < 5:
+        ncols = 2
+        nrows = int(np.ceil(n_uses / ncols))
+    elif n_uses > 4:
+        ncols = 3
+        nrows = int(np.ceil(n_uses / ncols))
+        
+    # ncols = min(n_uses, 2)
+    # nrows = int(np.ceil(n_uses / ncols))
+
+    fig, axes = plt.subplots(
+        nrows, ncols, figsize=(5*ncols, 5*nrows),
+        sharex=True, sharey=True
+    )
+    axes = np.array(axes).reshape(-1)
+
+    # --- Define scenario labels (for all subplots) ---
+    x_scenarios = ["ch4 st", "ch4 lt", "h2 st", "h2 lt"]
+    y_scenarios = ["li low", "li hgh", "hi low", "hi hgh"]
+
+    # --- Loop over uses and fill subplots ---
+    for ax, use in zip(axes, uses):
+        cacs = results_cac[use]
+
+        # Your internal logic for preferred_techs etc. stays the same, but moved inside loop:
+        # (Here you’d include the part that finds i1–i16 and builds preferred_techs)
+        # To keep this example functional, I’ll mock that matrix:
+        if time == ('st' or 'lt'): # Then plot should be based on gas, size, carbon, electricity
+            i1 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1],' '+time])), None)
+            i2 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1],' '+time])), None)
+            i3 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1],' '+time])), None)
+            i4 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1],' '+time])), None)
+            i5 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1],' '+time])), None)
+            i6 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1],' '+time])), None)
+            i7 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1],' '+time])), None)
+            i8 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1],' '+time])), None)
+            i9 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1],' '+time])), None)
+            i10 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1],' '+time])), None)
+            i11 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1],' '+time])), None)
+            i12 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1],' '+time])), None)
+            i13 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1],' '+time])), None)
+            i14 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1],' '+time])), None)
+            i15 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1],' '+time])), None)
+            i16 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1],' '+time])), None)
+        else:
+            i1 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1]])), None)
+            i2 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1]])), None)
+            i3 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1]])), None)
+            i4 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[0].split(' ')[0],y_scenarios[0].split(' ')[1]])), None)
+            i5 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1]])), None)
+            i6 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1]])), None)
+            i7 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1]])), None)
+            i8 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[1].split(' ')[0],y_scenarios[1].split(' ')[1]])), None)
+            i9 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1]])), None)
+            i10 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1]])), None)
+            i11 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1]])), None)
+            i12 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[2].split(' ')[0],y_scenarios[2].split(' ')[1]])), None)
+            i13 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[0].split(' ')[0],x_scenarios[0].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1]])), None)
+            i14 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[1].split(' ')[0],x_scenarios[1].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1]])), None)
+            i15 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[2].split(' ')[0],x_scenarios[2].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1]])), None)
+            i16 = next((i for i, k in enumerate(cacs['Scenario']) if all(s in k for s in [x_scenarios[3].split(' ')[0],x_scenarios[3].split(' ')[1],y_scenarios[3].split(' ')[0],y_scenarios[3].split(' ')[1]])), None)
+
+        # Matrix of conversion techs
+        preferred_techs = [
+            [cacs['Best pathway'][i1].split('__')[0], cacs['Best pathway'][i2].split('__')[0], cacs['Best pathway'][i3].split('__')[0], cacs['Best pathway'][i4].split('__')[0]],
+            [cacs['Best pathway'][i5].split('__')[0], cacs['Best pathway'][i6].split('__')[0], cacs['Best pathway'][i7].split('__')[0], cacs['Best pathway'][i8].split('__')[0]],
+            [cacs['Best pathway'][i9].split('__')[0], cacs['Best pathway'][i10].split('__')[0], cacs['Best pathway'][i11].split('__')[0], cacs['Best pathway'][i12].split('__')[0]],
+            [cacs['Best pathway'][i13].split('__')[0], cacs['Best pathway'][i14].split('__')[0], cacs['Best pathway'][i15].split('__')[0], cacs['Best pathway'][i16].split('__')[0]],
+        ]
+
+        # Convert to colors
+        tech_type = [[0,0,0,0],
+                    [0,0,0,0],
+                    [0,0,0,0],
+                    [0,0,0,0]
+                    ]
+        
+        # Conversion tech
+        for r in range(len(preferred_techs)):
+            for c in range(len(preferred_techs[r])):
+                tech_type[r][c] = preferred_techs[r][c].split('_')[0]
+                if preferred_techs[r][c].split('_')[0] == 'smr' and preferred_techs[r][c].split('_')[1] == 'el':
+                    tech_type[r][c] = 'e-smr'
+
+        # Draw cells
+        for i in range(len(y_scenarios)):
+            for j in range(len(x_scenarios)):
+                ax.add_patch(
+                    plt.Rectangle(
+                        (j, i), 1, 1,
+                        facecolor=color_map[tech_type[i][j]],
+                        edgecolor="black"
+                    )
+                )
+
+        # Configure axes
+        ax.set_xticks(np.arange(len(x_scenarios)) + 0.5)
+        ax.set_xticklabels(x_scenarios, rotation=45, ha="right", fontsize=9)
+        ax.set_yticks(np.arange(len(y_scenarios)) + 0.5)
+        ax.set_yticklabels(y_scenarios, fontsize=9)
+        ax.set_xlim(0, len(x_scenarios))
+        ax.set_ylim(0, len(y_scenarios))
+        ax.invert_yaxis()
+        ax.set_title(f"{use}", fontsize=11)
+        ax.set_aspect('equal')
+
+    # Remove unused axes (if fewer uses than grid slots)
+    for ax in axes[len(uses):]:
+        fig.delaxes(ax)
+
+    # --- Common legend ---
+    conv_patches = [
+        Patch(facecolor=color, edgecolor="black", label=tech.upper())
+        for tech, color in color_map.items()
+    ]
+    fig.legend(
+        handles=conv_patches,
+        title="Conversion technology",
+        loc="upper center",
+        ncol=len(color_map),
+        frameon=False,
+        bbox_to_anchor=(0.5, 1.03)
+    )
+
+    # --- Common axis labels ---
+    # fig.supxlabel("Scenario axis X (gas type × size)", fontsize=16, y=0.02)
+    # fig.supylabel("Scenario axis Y (electricity × carbon)", fontsize=16, x=0)
+
+    plt.tight_layout()
+    plt.show()
+    
+    
 def gas_switches(data, scenario):
     """
     Generates a horizontal bar chart showing CH4/H2 preference depending on electricity price in a given scenario
@@ -1137,11 +1355,11 @@ def ep_cv_breakeven_grid_tot(scenario_data, uses, kpi_label):
     n = len(uses)
     m = 1
     
-    if n > 3:
+    if n > 4:
         m = 2
-        n = n / 2
+        n = int(n / 2)
     fig, axes = plt.subplots(m, n, sharex=True, sharey=True)
-
+    axes = np.array(axes).flatten()
     # Ensure axes iterable
     if n == 1:
         axes = [axes]
@@ -1149,6 +1367,43 @@ def ep_cv_breakeven_grid_tot(scenario_data, uses, kpi_label):
     for ax, use in zip(axes, uses):
         ep_cv_breakeven_grid_ax(ax, scenario_data, use, kpi_label)
         ax.set_aspect('equal', adjustable='box')
+
+    manual_colors = {
+    'upgr': 'seagreen', 'meth': 'springgreen',
+    'smr': 'teal', 'e-smr': 'lightseagreen', 'mp': 'aquamarine'
+    }
+
+    unique_convs = list(manual_colors.keys())
+    conv_to_color = manual_colors
+
+    # Create legend handles
+    handles = [
+        plt.Line2D([0], [0], marker='s', color='w',
+               label=tech, markerfacecolor=conv_to_color[tech], markersize=10)
+        for tech in unique_convs
+        ]
+
+    # Add a common legend above all subplots
+    fig.legend(
+        handles=handles,
+        loc='upper center',
+        ncol=len(unique_convs),
+        title="Preferred technology",
+        fontsize=9,
+        frameon=False,
+        )    
+
+    fig.supxlabel("Electricity price [€/MWh]", fontsize=11, y=0.15)
+    fig.supylabel("Carbon value [€/tCO₂eq]", fontsize=11)
+    
+    fig.subplots_adjust(
+        top=0.88,    # move legend closer
+        bottom=0.1,  # move xlabel closer
+        left=0.1,    # move ylabel closer
+        right=0.97,  # small right margin
+        wspace=0.05, # minimal horizontal space
+        hspace=0.08  # minimal vertical space
+        )
 
     plt.tight_layout()
     plt.show()
@@ -1188,20 +1443,21 @@ def ep_cv_breakeven_grid_ax(ax, scenario_data, use, kpi_label):
     cmap = plt.matplotlib.colors.ListedColormap([conv_to_color[c] for c in unique_convs])
 
     im = ax.pcolormesh(EP, CV, Z_int, cmap=cmap, shading='auto')
-    ax.set_xlabel("Electricity price [€/MWh]")
-    ax.set_ylabel("Carbon value [€/tCO₂]")
+    # ax.set_xlabel("Electricity price [€/MWh]")
+    # ax.set_ylabel("Carbon value [€/tCO₂eq]")
     ax.set_title(f"End-use: {use}")
     
+    ax.set_xticks([0,100,200])
     # ax.set_xlim(0, 200)
     # ax.set_ylim(0, 500)
     
     # Legend
-    handles = [
-        plt.Line2D([0], [0], marker='s', color='w',
-                   label=tech, markerfacecolor=conv_to_color[tech], markersize=10)
-        for tech in unique_convs
-    ]
-    ax.legend(handles=handles, title="Preferred tech", fontsize=8)
+    # handles = [
+    #     plt.Line2D([0], [0], marker='s', color='w',
+    #                label=tech, markerfacecolor=conv_to_color[tech], markersize=10)
+    #     for tech in unique_convs
+    # ]
+    # ax.legend(handles=handles, title="Preferred tech", fontsize=8)
 
     
 def bg_sensitivity_cca(data, scenario, use, alts):

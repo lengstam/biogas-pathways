@@ -217,6 +217,7 @@ class Upgrading():
         self.cdr_bio_ems_tot = self.co2_cap_yr * carbon.co2_chain_leakage # [kgCO2eq/yr]
         self.prod_ems = self.prod_ems_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
         self.prod_nci = self.prod_nci_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_prod = self.prod_nci_tot / (self.biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
         self.cdr_bio_ems = self.cdr_bio_ems_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
         self.co2eq_stored = (1-carbon.co2_chain_leakage)*self.co2_cap_yr # [kgCO2eq/yr]
         # Breakdown
@@ -225,6 +226,11 @@ class Upgrading():
         self.nci_el = (self.el_yr * el_ems / 1000) / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
         self.nci_cdr = (carbon.co2_ems*self.co2_cap_yr) / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
         self.nci_cdr_neg = ((1-carbon.co2_chain_leakage)*self.co2_cap_yr) / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_biogas = (self.biogas.bg_ch4_yr * 13.9 * self.biogas.ems / 1000) / (self.biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_heat = self.heat_ems / (self.biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_el = (self.el_yr * el_ems / 1000) / (self.biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_cdr = (carbon.co2_ems*self.co2_cap_yr) / (self.biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_cdr_neg = ((1-carbon.co2_chain_leakage)*self.co2_cap_yr) / (self.biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
         # Lifetime emissions
         self.prod_nci_life = self.prod_nci_tot * self.lifetime / 1000 # [tCO2eq]
         
@@ -462,6 +468,7 @@ class Methanation():
         self.cdr_bio_ems_tot = 0 # [kgCO2eq/yr]
         self.prod_ems = self.prod_ems_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
         self.prod_nci = self.prod_nci_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_prod = self.prod_nci_tot / (self.biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
         self.cdr_bio_ems = self.cdr_bio_ems_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
         self.co2eq_stored = 0 # [kgCO2eq/yr]
         # Breakdown
@@ -470,6 +477,11 @@ class Methanation():
         self.nci_el = (self.el_yr * el_ems / 1000) / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
         self.nci_cdr = 0 # [kgCO2eq/MWh]
         self.nci_cdr_neg = 0 # [kgCO2eq/MWh]
+        self.bcmp_biogas = (self.biogas.bg_ch4_yr * 13.9 * self.biogas.ems / 1000) / (self.biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_heat = 0 # [kgCO2eq/MWh]
+        self.bcmp_el = (self.el_yr * el_ems / 1000) / (self.biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_cdr = 0 # [kgCO2eq/MWh]
+        self.bcmp_cdr_neg = 0 # [kgCO2eq/MWh]
         # Lifetime emissions
         self.prod_nci_life = self.prod_nci_tot * self.lifetime / 1000 # [tCO2eq]
 
@@ -963,6 +975,7 @@ class Reforming():
         self.cdr_bio_ems_tot = self.co2_cap_yr * carbon.co2_chain_leakage # [kgCO2eq/yr]
         self.prod_ems = self.prod_ems_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.prod_nci = self.prod_nci_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.bcmp_prod = self.prod_nci_tot / (self.biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
         self.cdr_bio_ems = self.cdr_bio_ems_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.co2eq_stored = (1-carbon.co2_chain_leakage)*self.co2_cap_yr # [kgCO2eq/yr]
         # Breakdown
@@ -971,6 +984,11 @@ class Reforming():
         self.nci_el = (self.el_yr * el_ems / 1000) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.nci_cdr = (carbon.co2_ems*self.co2_cap_yr) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.nci_cdr_neg = ((1-carbon.co2_chain_leakage)*self.co2_cap_yr) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.bcmp_biogas = (self.biogas.bg_ch4_yr * 13.9 * self.biogas.ems / 1000) / (self.biogas.bg_ch4_yr * 13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_heat = self.heat_ems / (self.biogas.bg_ch4_yr * 13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_el = (self.el_yr * el_ems / 1000) / (self.biogas.bg_ch4_yr * 13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_cdr = (carbon.co2_ems*self.co2_cap_yr) / (self.biogas.bg_ch4_yr * 13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_cdr_neg = ((1-carbon.co2_chain_leakage)*self.co2_cap_yr) / (self.biogas.bg_ch4_yr * 13.9/1000) # [kgCO2eq/MWh]
         # Lifetime emissions
         self.prod_nci_life = self.prod_nci_tot * self.lifetime / 1000 # [tCO2eq]
         
@@ -1151,6 +1169,7 @@ class Pyrolysis():
         self.cdr_bio_ems_tot = (self.upgr.co2_cap_yr*carbon.co2_chain_leakage) + (self.mpc_yr*carbon.mpc_chain_leakage*44/12) # [kgCO2eq/yr]
         self.prod_ems = self.prod_ems_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.prod_nci = self.prod_nci_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.bcmp_prod = self.prod_nci_tot / (self.biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
         self.cdr_bio_ems = self.cdr_bio_ems_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.co2eq_stored = ((1-carbon.co2_chain_leakage)*self.upgr.co2_cap_yr) + ((1-carbon.mpc_chain_leakage)*self.mpc_yr*44/12) # [kgCO2eq/yr]
         # Breakdown
@@ -1159,6 +1178,11 @@ class Pyrolysis():
         self.nci_el = (self.el_yr * el_ems / 1000) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.nci_cdr = ((carbon.co2_ems*self.upgr.co2_cap_yr) + (carbon.mpc_ems*self.mpc_yr)) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
         self.nci_cdr_neg = (((1-carbon.co2_chain_leakage)*self.upgr.co2_cap_yr) + ((1-carbon.mpc_chain_leakage)*self.mpc_yr*44/12)) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.bcmp_biogas = (self.biogas.bg_ch4_yr * 13.9 * self.biogas.ems / 1000) / (self.biogas.bg_ch4_yr * 13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_heat = self.heat_ems / (self.biogas.bg_ch4_yr * 13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_el = (self.el_yr * el_ems / 1000) / (self.biogas.bg_ch4_yr * 13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_cdr = ((carbon.co2_ems*self.upgr.co2_cap_yr) + (carbon.mpc_ems*self.mpc_yr)) / (self.biogas.bg_ch4_yr * 13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_cdr_neg = (((1-carbon.co2_chain_leakage)*self.upgr.co2_cap_yr) + ((1-carbon.mpc_chain_leakage)*self.mpc_yr*44/12)) / (self.biogas.bg_ch4_yr * 13.9/1000) # [kgCO2eq/MWh]
         # Lifetime emissions
         self.prod_nci_life = self.prod_nci_tot * self.lifetime / 1000 # [tCO2eq]
         
@@ -1176,7 +1200,7 @@ class Road():
         Creating instance of road distribution class for a specific gas phase.
         
         Comments:
-            - Should add gas storages as well!
+            - Should add gas storages as well! (now included in road cost)
             - And de-liquefaction?
 
         Parameters
@@ -1201,6 +1225,7 @@ class Road():
                 self.sf_ch4_flex = 0.8
                 self.opex_fix_ch4 = 3 # [% of CAPEX]
                 self.el_dem_ch4 = 0.8 # [kWh/kgCH4]
+                self.ch4_road_ems = 0 # [kgCO2eq/tCH4]
                 if self.dist == 'srt': # Short distance (50 km)
                     self.road_cost_ch4 = 10 # [€/tLCH4]
                 elif self.dist == 'lng': # Long distance (300 km)
@@ -1215,6 +1240,7 @@ class Road():
                 self.sf_h2_flex = 0.8
                 self.opex_fix_h2 = 3 # [% of CAPEX]
                 self.el_dem_h2 = 10 # [kWh/kgH2]
+                self.h2_road_ems = 0 # [kgCO2eq/tH2]
                 if self.dist == 'srt': # Short distance (50 km)
                     self.road_cost_h2 = 60 # [€/tLH2]
                 elif self.dist == 'lng': # Long distance (300 km)
@@ -1230,6 +1256,7 @@ class Road():
                 self.sf_ch4_flex = 0.8
                 self.opex_fix_ch4 = 3 # [% of CAPEX]
                 self.el_dem_ch4 = 0.8 # [kWh/kgCH4]
+                self.ch4_road_ems = 0 # [kgCO2eq/tCH4]
                 if self.dist == 'srt': # Short distance (50 km)
                     self.road_cost_ch4 = 10 # [€/tLCH4]
                 elif self.dist == 'lng': # Long distance (300 km)
@@ -1244,6 +1271,7 @@ class Road():
                 self.sf_h2_flex = 0.8
                 self.opex_fix_h2 = 3 # [% of CAPEX]
                 self.el_dem_h2 = 10 # [kWh/kgH2]
+                self.h2_road_ems = 0 # [kgCO2eq/tH2]
                 if self.dist == 'srt': # Short distance (50 km)
                     self.road_cost_h2 = 60 # [€/tLH2]
                 elif self.dist == 'lng': # Long distance (300 km)
@@ -1261,6 +1289,7 @@ class Road():
                 self.sf_ch4_flex = 0.5
                 self.opex_fix_ch4 = 5 # [% of CAPEX]
                 self.el_dem_ch4 = 0 # [kWh/kgCH4] calculated in economics function
+                self.ch4_road_ems = 30 # [kgCO2eq/tCH4]
                 if self.dist == 'srt': # Short distance (100 km)
                     self.road_cost_ch4 = 80 # [€/tCCH4]
                     self.road_ems_ch4 = 30 # [kgCO2eq/tCH4]
@@ -1277,6 +1306,7 @@ class Road():
                 self.sf_h2_flex = 0.5
                 self.opex_fix_h2 = 5 # [% of CAPEX]
                 self.el_dem_h2 = 0 # [kWh/kgH2] calculated in economics function
+                self.h2_road_ems = 310 # [kgCO2eq/tH2]
                 if self.dist == 'srt': # Short distance (100 km)
                     self.road_cost_h2 = 1000 # [€/tCH2]
                     self.road_ems_h2 = 310 # [kgCO2eq/tCH4]
@@ -1294,6 +1324,7 @@ class Road():
                 self.sf_ch4_flex = 0.5
                 self.opex_fix_ch4 = 5 # [% of CAPEX]
                 self.el_dem_ch4 = 0 # [kWh/kgCH4] calculated in economics function
+                self.ch4_road_ems = 6 # [kgCO2eq/tCH4]
                 if self.dist == 'srt': # Short distance (100 km)
                     self.road_cost_ch4 = 80 # [€/tCCH4]
                     self.road_ems_ch4 = 6 # [kgCO2eq/tCH4]
@@ -1310,6 +1341,7 @@ class Road():
                 self.sf_h2_flex = 0.5
                 self.opex_fix_h2 = 5 # [% of CAPEX]
                 self.el_dem_h2 = 0 # [kWh/kgH2] calculated in economics function
+                self.h2_road_ems = 70 # [kgCO2eq/tH2]
                 if self.dist == 'srt': # Short distance (100 km)
                     self.road_cost_h2 = 1000 # [€/tCH2]
                     self.road_ems_h2 = 70 # [kgCO2eq/tCH2]
@@ -1329,6 +1361,7 @@ class Road():
             self.opex_fix_ch4 = 0 # [% of CAPEX]
             self.el_dem_ch4 = 0 # [kWh/kgCH4]
             self.road_cost_ch4 = 0 # [€/tLCH4]
+            self.ch4_road_ems = 0 # [kgCO2eq/tCH4]
             # Hydrogen
             self.capex_cost_h2 = 0 # [€/(kgH2/h)]
             self.capex_ref_h2 = 1000 # [kgH2/h]
@@ -1337,6 +1370,7 @@ class Road():
             self.opex_fix_h2 = 0 # [% of CAPEX]
             self.el_dem_h2 = 0 # [kWh/kgH2]
             self.road_cost_h2 = 0 # [€/tLH2]
+            self.ch4_road_ems = 0 # [kgCO2eq/tH2]
         else:
             print(f"{tech} is not a valid road distribution technology.")
             
@@ -1371,6 +1405,8 @@ class Road():
         
         """
         self.lifetime = lifetime
+        self.gas_type = gas_type
+        self.gas_yr = gas_yr
         if gas_type == 'ch4':
             if self.tech == 'cmp' and self.dist != 'ons': # Compression
                 self.n_gas = gas_hr * (1000 / 16) / 3600 # [mol/s]
@@ -1439,17 +1475,29 @@ class Road():
             # Net present cost
             self.dist_npc = kpi.npc(capex=self.capex, opex=self.opex_tot+self.dist_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) # [€]
             
-    def emissions(self):
+    def emissions(self, el_ems, biogas):
         """
         Calculating distribution climate impact.
         
         Comments:
             - Not yet defined
         """
-        self.dist_nci = 0 # [kgCO2eq/MWh]
+        if self.gas_type == 'ch4':
+            self.dist_ems_tot = (self.el_yr * el_ems / 1000) + (self.gas_yr * self.ch4_road_ems / 1000) # [kgCO2eq/yr]
+            self.dist_nci = self.dist_ems_tot / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+            # Breakdown
+            self.nci_dist_el = (self.el_yr * el_ems / 1000) / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+            self.nci_dist_fuel = (self.gas_yr * self.ch4_road_ems / 1000) / (self.gas_yr*13.9/1000) # [kgCO2eq/MWh]
+        elif self.gas_type == 'h2':
+            self.dist_ems_tot = (self.el_yr * el_ems / 1000) + (self.gas_yr * self.h2_road_ems / 1000) # [kgCO2eq/yr]
+            self.dist_nci = self.dist_ems_tot / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+            # Breakdown
+            self.nci_dist_el = (self.el_yr * el_ems / 1000) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+            self.nci_dist_fuel = (self.gas_yr * self.ch4_road_ems / 1000) / (self.gas_yr*33.3/1000) # [kgCO2eq/MWh]
+        self.bcmp_prod = self.dist_ems_tot / (biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
         # Breakdown
-        self.nci_dist_el = 0 # [kgCO2eq/MWh]
-        self.nci_dist_fuel = 0 # [kgCO2eq/MWh]
+        self.bcmp_el = (self.el_yr * el_ems / 1000) / (biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
+        self.bcmp_fuel = (self.gas_yr * self.ch4_road_ems / 1000) / (biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
         # Lifetime emissions
         self.dist_nci_life = self.dist_nci * self.lifetime / 1000 # [tCO2eq]
         
@@ -1673,6 +1721,8 @@ class Grid():
         
         """
         self.lifetime = lifetime
+        self.gas_yr = gas_yr
+        self.gas_type = gas_type
         if gas_type == 'ch4': # Methane
             # Compression (assuming no compression is needed)
             self.n_gas = gas_hr * (1000 / 16) / 3600 # [mol/s]
@@ -1742,17 +1792,24 @@ class Grid():
             self.dist_npc = self.dist_npc_cmp + self.dist_npc_inj + self.dist_npc_pip
             
             
-    def emissions(self):
+    def emissions(self, el_ems, biogas):
         """
         Calculating distribution climate impact.
         
         Comments:
             - Not yet defined
         """
-        self.dist_nci = 0 # [kgCO2eq/MWh]
+        self.dist_ems_tot = (self.el_yr * el_ems / 1000) # [kgCO2eq/MWh]
+        if self.gas_type == 'ch4':
+            self.dist_nci = self.dist_ems_tot / (self.gas_yr * 13.9 / 1000) # [kgCO2eq/MWh]
+        elif self.gas_type == 'h2':
+            self.dist_nci = self.dist_ems_tot / (self.gas_yr * 33.3 / 1000) # [kgCO2eq/MWh]
+        self.bcmp_prod = self.dist_ems_tot / (biogas.bg_ch4_yr*13.9/1000) # [kgCO2eq/MWh]
         # Breakdown
-        self.nci_dist_el = 0 # [kgCO2eq/MWh]
+        self.nci_dist_el = self.dist_nci # [kgCO2eq/MWh]
         self.nci_dist_fuel = 0
+        self.bcmp_el = self.bcmp_prod
+        self.bcmp_fuel = 0
         # Lifetime emissions
         self.dist_nci_life = self.dist_nci * self.lifetime / 1000 # [tCO2eq]
 
