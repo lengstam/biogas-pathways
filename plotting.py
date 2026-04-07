@@ -10,6 +10,8 @@ import numpy as np
 import math
 import matplotlib.lines as mlines
 from matplotlib.patches import Patch
+from scipy.spatial import ConvexHull
+from matplotlib.patches import Polygon
 import re
 import kpis
 
@@ -1382,7 +1384,15 @@ def ep_cv_breakeven_grid_tot(scenario_data, uses, kpi_label):
                label=tech, markerfacecolor=conv_to_color[tech], markersize=10)
         for tech in unique_convs
         ]
-
+    # multi_handle = plt.Rectangle(
+    # (0,0),1,1,
+    # facecolor='white',
+    # edgecolor='black',
+    # hatch='///',
+    # label='Multiple optimal'
+    # )
+    # handles.append(multi_handle)
+    
     # Add a common legend above all subplots
     fig.legend(
         handles=handles,
@@ -1410,6 +1420,7 @@ def ep_cv_breakeven_grid_tot(scenario_data, uses, kpi_label):
     
 
 def ep_cv_breakeven_grid_ax(ax, scenario_data, use, kpi_label):
+    
     ep, cv, prefs, __ = kpis.prep_ep_cv_data(scenario_data, use)
 
     conv_prefs = [p.split("__")[0] for p in prefs]
@@ -1458,6 +1469,513 @@ def ep_cv_breakeven_grid_ax(ax, scenario_data, use, kpi_label):
     #     for tech in unique_convs
     # ]
     # ax.legend(handles=handles, title="Preferred tech", fontsize=8)
+
+
+def ep_cv_breakeven_grid_tot_pareto(scenario_data, cost_data, ems_data, uses, kpi_label):
+
+    n = len(uses)
+    m = 1
+    
+    if n > 4:
+        m = 2
+        n = int(n / 2)
+    fig, axes = plt.subplots(m, n, sharex=True, sharey=True)
+    axes = np.array(axes).flatten()
+    # Ensure axes iterable
+    if n == 1:
+        axes = [axes]
+
+    for ax, use in zip(axes, uses):
+        ep_cv_breakeven_grid_ax_pareto_lcca(ax, scenario_data, cost_data, ems_data, use, kpi_label)
+        ax.set_aspect('equal', adjustable='box')
+
+    manual_colors = {
+    'upgr': 'seagreen', 'meth': 'springgreen',
+    'smr': 'teal', 'e-smr': 'lightseagreen', 'mp': 'aquamarine'
+    }
+
+    unique_convs = list(manual_colors.keys())
+    conv_to_color = manual_colors
+
+    # Create legend handles
+    handles = [
+        plt.Line2D([0], [0], marker='s', color='w',
+               label=tech, markerfacecolor=conv_to_color[tech], markersize=10)
+        for tech in unique_convs
+        ]
+    multi_handle = plt.Rectangle(
+    (0,0),1,1,
+    facecolor='white',
+    edgecolor='black',
+    hatch='///',
+    label='Multiple optimal'
+    )
+    handles.append(multi_handle)
+    
+    # Add a common legend above all subplots
+    fig.legend(
+        handles=handles,
+        loc='upper center',
+        ncol=len(unique_convs),
+        title="Preferred technology",
+        fontsize=9,
+        frameon=False,
+        )    
+
+    fig.supxlabel("Electricity price [€/MWh]", fontsize=11, y=0.15)
+    fig.supylabel("Carbon value [€/tCO₂eq]", fontsize=11)
+    
+    fig.subplots_adjust(
+        top=0.88,    # move legend closer
+        bottom=0.1,  # move xlabel closer
+        left=0.1,    # move ylabel closer
+        right=0.97,  # small right margin
+        wspace=0.05, # minimal horizontal space
+        hspace=0.08  # minimal vertical space
+        )
+
+    plt.tight_layout()
+    plt.show()
+
+
+def ep_cv_breakeven_grid_ax_pareto(ax, scenario_data, cost_data, ems_data, use, kpi_label):
+
+    ep, cv, _, _ = kpis.prep_ep_cv_data(scenario_data, use)
+
+    ep_vals = sorted(set(ep))
+    cv_vals = sorted(set(cv))
+
+    # Cell size
+    dx = ep_vals[1] - ep_vals[0] if len(ep_vals) > 1 else 1
+    dy = cv_vals[1] - cv_vals[0] if len(cv_vals) > 1 else 1
+
+    # Colors
+    manual_colors = {
+        'upgr': 'seagreen', 'meth': 'springgreen',
+        'smr': 'teal', 'e-smr': 'lightseagreen', 'mp': 'aquamarine'
+    }
+
+    # Define Pareto function
+    def pareto_optimal(costs, emissions):
+        n = len(costs)
+        is_pareto = np.ones(n, dtype=bool)
+        for i in range(n):
+            for j in range(n):
+                if (costs[j] <= costs[i] and emissions[j] >= emissions[i]) and \
+                   (costs[j] < costs[i] or emissions[j] > emissions[i]):
+                    is_pareto[i] = False
+                    break
+        return is_pareto
+
+    EP, CV = np.meshgrid(ep_vals, cv_vals)
+    Z_lcca_min = np.full_like(EP, np.nan, dtype=float) # For line where LCCA becomes negative
+    Z_pareto_count = np.zeros_like(EP, dtype=int)    
+
+    # Loop over grid 
+    for i, cvv in enumerate(cv_vals):
+        for j, epp in enumerate(ep_vals):
+
+            # Extract all pathways for this (ep, cv, use)
+            key = f"EP: {epp}, CV: {cvv}"
+            cost_pw = cost_data[key]
+            em_pw = ems_data[key]
+            lcca_pw = scenario_data[key]
+
+            costs = []
+            emissions = []
+            lccas = []
+            pathways = []
+
+            for pw in cost_pw:
+
+                # Filter by end-use
+                if pw.split("__")[2] != use:
+                    continue
+
+                cost = cost_pw[pw]
+                emission = em_pw.get(pw, None)
+                lcca = lcca_pw.get(pw, None)
+
+                if emission is None:
+                    continue
+
+                # Only consider valid (abatement)
+                if emission > 0:
+                    costs.append(cost)
+                    emissions.append(emission)
+                    lccas.append(lcca)
+                    pathways.append(pw)
+
+            x = epp
+            y = cvv
+
+            # --- No valid pathway ---
+            if len(costs) == 0:
+                ax.add_patch(plt.Rectangle(
+                    (x, y), dx, dy,
+                    facecolor='lightgrey',
+                    hatch='//',
+                    edgecolor='black',
+                    linewidth=0.2
+                ))
+                continue
+
+            costs = np.array(costs)
+            emissions = np.array(emissions)
+            lccas = np.array(lccas)
+
+            pareto_mask = pareto_optimal(costs, emissions)
+            
+            Z_lcca_min[i, j] = np.min(lccas)
+            Z_pareto_count[i, j] = np.sum(pareto_mask)
+
+            pareto_pws = [pathways[k] for k in range(len(pathways)) if pareto_mask[k]]
+
+            # Extract conversion techs
+            pareto_convs = sorted(list(set([
+                ("e-smr" if pw.split("__")[0].split("_")[0] == "smr" and pw.split("__")[0].split("_")[1] == "el"
+                    else "smr" if pw.split("__")[0].split("_")[0] == "smr"
+                    else pw.split("__")[0].split("_")[0]
+                )
+                for pw in pareto_pws
+            ])))
+            
+            plt.rcParams['hatch.linewidth'] = 2
+            
+            # Single optimal 
+            if len(pareto_convs) == 1:
+                color = manual_colors.get(pareto_convs[0], 'gray')
+
+                ax.add_patch(plt.Rectangle(
+                    (x, y), dx, dy,
+                    facecolor=color,
+                    edgecolor=None,
+                    linewidth=0.2
+                ))
+
+            # Double optimal
+            elif len(pareto_convs) == 2 and np.min(lccas):
+                # Base rectangle
+                ax.add_patch(plt.Rectangle(
+                    (x, y), dx, dy,
+                    facecolor=manual_colors.get(pareto_convs[0], 'gray'),
+                    edgecolor=None,
+                    linewidth=0.5
+                ))
+
+                # Hatch overlay
+                ax.add_patch(plt.Rectangle(
+                    (x, y), dx, dy,
+                    facecolor='none',
+                    edgecolor=manual_colors.get(pareto_convs[1], 'gray'),
+                    hatch='///',   # diagonal stripes
+                    linewidth=0
+                ))
+                
+            # Triple optimal
+            elif len(pareto_convs) == 3:
+                # Base rectangle
+                ax.add_patch(plt.Rectangle(
+                    (x, y), dx, dy,
+                    facecolor=manual_colors.get(pareto_convs[0], 'gray'),
+                    edgecolor=None,
+                    linewidth=0.5
+                ))
+
+                # Hatch overlay
+                ax.add_patch(plt.Rectangle(
+                    (x, y), dx, dy,
+                    facecolor='none',
+                    edgecolor=manual_colors.get(pareto_convs[1], 'gray'),
+                    hatch='///',   # diagonal stripes
+                    linewidth=0
+                ))
+                # Second hatch overlay
+                ax.add_patch(plt.Rectangle(
+                    (x, y), dx, dy,
+                    facecolor='none',
+                    edgecolor=manual_colors.get(pareto_convs[2], 'gray'),
+                    hatch='\\\\\\',   # opposite diagonal
+                    linewidth=0
+                ))
+            
+            elif len(pareto_convs) > 3:
+                ax.add_patch(plt.Rectangle(
+                    (x, y), dx, dy,
+                    facecolor='gray',
+                    edgecolor=None,
+                    hatch=None
+                ))  
+                
+            # Plot minimum LCCA above
+            
+    # Contour lines
+    ax.contour(EP, CV, Z_lcca_min, levels=[0], colors='black', linewidths=2) # LCCA = 0
+    ax.contour(EP, CV, (Z_pareto_count > 1).astype(int), levels=[0.5], colors='black', linestyles='dashed', linewidths=1.5) # More than one optimum
+    ax.contourf(EP, CV, Z_lcca_min <= 0, levels=[0.5, 1], colors=['lightgrey'], alpha=0.3)
+
+    # Axis formatting (same as before)
+    ax.set_xlim(min(ep_vals), max(ep_vals) + dx)
+    ax.set_ylim(min(cv_vals), max(cv_vals) + dy)
+
+    ax.set_title(f"End-use: {use}")
+    ax.set_xticks([0, 100, 200])
+    
+    
+def ep_cv_breakeven_grid_ax_pareto_lcca(ax, scenario_data, cost_data, ems_data, use, kpi_label):
+
+    ep, cv, _, _ = kpis.prep_ep_cv_data(scenario_data, use)
+
+    ep_vals = sorted(set(ep))
+    cv_vals = sorted(set(cv))
+
+    # Cell size
+    dx = ep_vals[1] - ep_vals[0] if len(ep_vals) > 1 else 1
+    dy = cv_vals[1] - cv_vals[0] if len(cv_vals) > 1 else 1
+
+    # Colors
+    manual_colors = {
+        'upgr': 'seagreen', 'meth': 'springgreen',
+        'smr': 'teal', 'e-smr': 'lightseagreen', 'mp': 'aquamarine'
+    }
+    # conv_order = ['upgr', 'meth', 'smr', 'e-smr', 'mp']
+    
+    # Define Pareto function
+    def pareto_optimal(costs, emissions):
+        n = len(costs)
+        is_pareto = np.ones(n, dtype=bool)
+        for i in range(n):
+            for j in range(n):
+                if (costs[j] <= costs[i] and emissions[j] >= emissions[i]) and \
+                   (costs[j] < costs[i] or emissions[j] > emissions[i]):
+                    is_pareto[i] = False
+                    break
+        return is_pareto
+
+    EP, CV = np.meshgrid(ep_vals, cv_vals)
+    Z_lcca_min = np.full_like(EP, np.nan, dtype=float) # For line where LCCA becomes negative
+    Z_pareto_count = np.zeros_like(EP, dtype=int)    
+
+    # Loop over grid 
+    for i, cvv in enumerate(cv_vals):
+        for j, epp in enumerate(ep_vals):
+
+            # Extract all pathways for this (ep, cv, use)
+            key = f"EP: {epp}, CV: {cvv}"
+            cost_pw = cost_data[key]
+            em_pw = ems_data[key]
+            lcca_pw = scenario_data[key]
+
+            costs = []
+            emissions = []
+            lccas = []
+            pathways = []
+
+            for pw in cost_pw:
+
+                # Filter by end-use
+                if pw.split("__")[2] != use:
+                    continue
+
+                cost = cost_pw[pw]
+                emission = em_pw.get(pw, None)
+                lcca = lcca_pw.get(pw, None)
+
+                if emission is None:
+                    continue
+
+                # Only consider valid (abatement)
+                if emission > 0:
+                    costs.append(cost)
+                    emissions.append(emission)
+                    lccas.append(lcca)
+                    pathways.append(pw)
+
+            x = epp
+            y = cvv
+
+            # --- No valid pathway ---
+            if len(costs) == 0:
+                ax.add_patch(plt.Rectangle(
+                    (x, y), dx, dy,
+                    facecolor='lightgrey',
+                    hatch='//',
+                    edgecolor='black',
+                    linewidth=0.2
+                ))
+                continue
+
+            costs = np.array(costs)
+            emissions = np.array(emissions)
+            lccas = np.array(lccas)
+
+            pareto_mask = pareto_optimal(costs, emissions)
+            
+            Z_lcca_min[i, j] = np.min(lccas)
+            Z_pareto_count[i, j] = np.sum(pareto_mask)
+
+            pareto_pws = [pathways[k] for k in range(len(pathways)) if pareto_mask[k]]
+
+            # Extract conversion techs
+            pareto_convs = sorted(list(set([
+                ("e-smr" if pw.split("__")[0].split("_")[0] == "smr" and pw.split("__")[0].split("_")[1] == "el"
+                    else "smr" if pw.split("__")[0].split("_")[0] == "smr"
+                    else pw.split("__")[0].split("_")[0]
+                )
+                for pw in pareto_pws
+            ])))
+            # pareto_convs = list(set([
+            #     ("e-smr" if pw.split("__")[0].split("_")[0] == "smr" and pw.split("__")[0].split("_")[1] == "el"
+            #         else "smr" if pw.split("__")[0].split("_")[0] == "smr"
+            #         else pw.split("__")[0].split("_")[0]
+            #     )
+            #     for pw in pareto_pws
+            # ]))
+            # pareto_convs = [c for c in conv_order if c in pareto_convs]
+            
+            plt.rcParams['hatch.linewidth'] = 2
+            
+            lcca_min = np.min(lccas)
+
+            # -------------------------------
+            # CASE 1: LCCA > 0 → solid color
+            # -------------------------------
+            if lcca_min > 0:
+                best_idx = np.argmin(lccas)
+                best_pw = pathways[best_idx]
+
+                # Extract conversion tech
+                best_conv = (
+                    "e-smr" if best_pw.split("__")[0].split("_")[0] == "smr" and best_pw.split("__")[0].split("_")[1] == "el"
+                    else "smr" if best_pw.split("__")[0].split("_")[0] == "smr"
+                    else best_pw.split("__")[0].split("_")[0]
+                )
+
+                color = manual_colors.get(best_conv, 'gray')
+                
+                ax.add_patch(plt.Rectangle(
+                    (x, y), dx, dy,
+                    facecolor=color,
+                    edgecolor=None,
+                    linewidth=0.2
+                ))
+
+            # ----------------------------------------
+            # CASE 2: LCCA ≤ 0 → Pareto (striped logic)
+            # ----------------------------------------
+            else:
+                pareto_pws = [pathways[k] for k in range(len(pathways)) if pareto_mask[k]]
+
+                pareto_convs = sorted(list(set([
+                    ("e-smr" if pw.split("__")[0].split("_")[0] == "smr" and pw.split("__")[0].split("_")[1] == "el"
+                     else "smr" if pw.split("__")[0].split("_")[0] == "smr"
+                     else pw.split("__")[0].split("_")[0]
+                    )
+                    for pw in pareto_pws
+                ])))
+
+                plt.rcParams['hatch.linewidth'] = 2
+
+                # --- Same plotting logic as before ---
+                if len(pareto_convs) == 1:
+                    color = manual_colors.get(pareto_convs[0], 'gray')
+
+                    ax.add_patch(plt.Rectangle(
+                        (x, y), dx, dy,
+                        facecolor=color,
+                        edgecolor=None,
+                        linewidth=0.2
+                    ))
+
+                elif len(pareto_convs) == 2:
+                    ax.add_patch(plt.Rectangle(
+                        (x, y), dx, dy,
+                        facecolor=manual_colors.get(pareto_convs[0], 'gray'),
+                        edgecolor=None,
+                        linewidth=0.5
+                    ))
+
+                    ax.add_patch(plt.Rectangle(
+                        (x, y), dx, dy,
+                        facecolor='none',
+                        edgecolor=manual_colors.get(pareto_convs[1], 'gray'),
+                        hatch='///',
+                        linewidth=0
+                    ))
+
+                elif len(pareto_convs) == 3:
+                    ax.add_patch(plt.Rectangle(
+                        (x, y), dx, dy,
+                        facecolor=manual_colors.get(pareto_convs[0], 'gray'),
+                        edgecolor=None,
+                        linewidth=0.5
+                    ))
+
+                    ax.add_patch(plt.Rectangle(
+                        (x, y), dx, dy,
+                        facecolor='none',
+                        edgecolor=manual_colors.get(pareto_convs[1], 'gray'),
+                        hatch='///',
+                        linewidth=0
+                    ))
+
+                    ax.add_patch(plt.Rectangle(
+                        (x, y), dx, dy,
+                        facecolor='none',
+                        edgecolor=manual_colors.get(pareto_convs[2], 'gray'),
+                        hatch='\\\\',   # ← use this instead of \\\
+                        linewidth=0
+                        ))
+                        
+                elif len(pareto_convs) == 4:
+                    ax.add_patch(plt.Rectangle(
+                        (x, y), dx, dy,
+                        facecolor=manual_colors.get(pareto_convs[0], 'gray'),
+                        edgecolor=None,
+                        linewidth=0.5
+                    ))
+
+                    ax.add_patch(plt.Rectangle(
+                        (x, y), dx, dy,
+                        facecolor='none',
+                        edgecolor=manual_colors.get(pareto_convs[1], 'gray'),
+                        hatch='///',
+                        linewidth=0
+                    ))
+
+                    ax.add_patch(plt.Rectangle(
+                        (x, y), dx, dy,
+                        facecolor='none',
+                        edgecolor=manual_colors.get(pareto_convs[2], 'gray'),
+                        hatch='\\\\',   # ← use this instead of \\\
+                        linewidth=0
+                        ))
+                        
+                    ax.add_patch(plt.Rectangle(
+                        (x, y), dx, dy,
+                        facecolor='none',
+                        edgecolor=manual_colors.get(pareto_convs[2], 'gray'),
+                        hatch='.',   # ← use this instead of \\\
+                        linewidth=0
+                        ))
+
+                else:
+                    ax.add_patch(plt.Rectangle(
+                        (x, y), dx, dy,
+                        facecolor='gray'
+                    ))
+            
+    # Contour lines
+    ax.contour(EP, CV, Z_lcca_min, levels=[0], colors='black', linewidths=2) # LCCA = 0
+    ax.contour(EP, CV, (Z_pareto_count > 1).astype(int), levels=[0.5], colors='black', linestyles='dashed', linewidths=1.5) # More than one optimum
+    ax.contourf(EP, CV, Z_lcca_min <= 0, levels=[0.5, 1], colors=['lightgrey'], alpha=0.3)
+
+    # Axis formatting (same as before)
+    ax.set_xlim(min(ep_vals), max(ep_vals) + dx)
+    ax.set_ylim(min(cv_vals), max(cv_vals) + dy)
+
+    ax.set_title(f"End-use: {use}")
+    ax.set_xticks([0, 100, 200])
 
     
 def bg_sensitivity_cca(data, scenario, use, alts):
@@ -1611,10 +2129,468 @@ def bg_sensitivity_lcoe(data, scenario, use, alts, split):
         plt.grid(True)
         plt.tight_layout()
         plt.show()
+
+
+def ems_sensitivity_avoided(data, scenario, use, alts, split):
+    """
+    Generates line chart(s) showing Avoided CO2 variation depending on electricity emissions for a given scenario and end-use.
+    """
+    # Find KPI
+    kpi_label = data.columns[-1]
+    # Set colors
+    tech_colors = {
+        'upgr': 'seagreen',
+        'meth': 'springgreen',
+        'smr': 'teal',
+        'e-smr': 'lightseagreen',
+        'mp': 'aquamarine'
+        }
+    if split == 'yes' or split == 'Yes':
+        # Separate CH4 and H2 data
+        ch4_conv = [c for c in data['Conversion'].unique() if any(x in c for x in ['meth', 'upgr'])]
+        h2_conv = [c for c in data['Conversion'].unique() if any(x in c for x in ['smr', 'mp'])]
+
+        # Find y axis limits
+        # data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label]
+        y_min = math.floor((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].min()+1)/100) * 100  # adjust as needed
+        y_max = math.ceil((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].max()+1)/100) * 100  # adjust as needed
+        # Get alt CAC values
+        alt_data = alts.loc[alts['Scenario'].isin([scenario])]
+        # Create plot
+        fig, (ax1, ax2) = plt.subplots(1,2, sharey=True)
+        axes = {'Methane': ax1, 'Hydrogen': ax2}
+        for label, ax, tech_data in zip(['Methane', 'Hydrogen'], [ax1, ax2], [ch4_conv, h2_conv]):
+            for c in tech_data:
+                # Determine conversion type
+                conv_tech = c.split('_')[0]
+                if conv_tech == 'smr' and c.split('_')[1] == 'el':
+                    conv_tech = 'e-smr'
+                conv_op = c.split('_')[-1]
+                if conv_op == 'flex' or conv_op == 'h2flex': # Do not plot flexible systems (for now)
+                    continue
+                # Extract data from dataframes
+                conv_data = data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use]) & data['Conversion'].isin([c])]
+                el_ems = list(conv_data['Electricity emissions'])
+                el_ems = [int(re.findall(r'\d+', s)[-1]) for s in el_ems if re.findall(r'\d+', s)]
+                kpi_value = list(conv_data[f'{kpi_label}'])
+                # Plot line
+                ax.plot(el_ems, kpi_value, color=tech_colors[conv_tech], label=conv_tech)
+            
+            # if alt_data['EL'].iloc[0] != None:
+            #     plt.axhline(alt_data['EL'].iloc[0], color='gold', label='el')
+            if label == 'Hydrogen':
+                ax.axhline(alt_data['e-H2'].iloc[0], color='mediumpurple', label='e-H2')
+            elif label == 'Methane':
+                ax.axhline(alt_data['e-CH4'].iloc[0], color='orange', label='e-CH4')
+            ax.set_ylabel(f'{kpi_label}')
+            ax.set_xlabel('Electricity emissions [kgCO2eq/MWh]')
+            ax.set_xlim(min(el_ems),max(el_ems))
+            ax.set_ylim(y_min,y_max)
+            ax.legend()
+            ax.grid(True)
+        plt.tight_layout()
+        plt.show()
+        
+    else:
+        # Find y axis limits
+        # data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label]
+        y_min = math.floor((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].min()+1)/100) * 100  # adjust as needed
+        y_max = math.ceil((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].max()+1)/100) * 100  # adjust as needed
+        # Get alt CAC values
+        alt_data = alts.loc[alts['Scenario'].isin([scenario])]
+        # Create plot
+        fig, ax = plt.subplots()
+        for c in data['Conversion'].unique():
+            # Determine conversion type
+            conv_tech = c.split('_')[0]
+            if conv_tech == 'smr' and c.split('_')[1] == 'el':
+                conv_tech = 'e-smr'
+            conv_op = c.split('_')[-1]
+            if conv_op == 'flex': # Do not plot flexible systems (for now)
+                continue
+            # Extract data from dataframes
+            # if c.split('_')[1] == 'el': HOW TO SPLIT SMR AND E-SMR???
+            conv_data = data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use]) & data['Conversion'].isin([c])]
+            el_ems = list(conv_data['Electricity emissions'])
+            el_ems = [int(re.findall(r'\d+', s)[-1]) for s in el_ems if re.findall(r'\d+', s)]
+            kpi_value = list(conv_data[f'{kpi_label}'])
+            # Plot line
+            ax.plot(el_ems, kpi_value, color=tech_colors[conv_tech], label=conv_tech)
+            
+        # if alt_data['EL'].iloc[0] != None:
+        #     plt.axhline(alt_data['EL'].iloc[0], color='gold', label='el')
+        plt.axhline(alt_data['e-H2'].iloc[0], color='mediumpurple', label='e-H2')
+        plt.axhline(alt_data['e-CH4'].iloc[0], color='orange', label='e-CH4')
+        ax.set_ylabel(f'{kpi_label}')
+        ax.set_xlabel('Electricity emissions [kgCO2eq/MWh]')
+        ax.set_xlim(min(el_ems),max(el_ems))
+        ax.set_ylim(y_min,y_max)
+        plt.legend()
+        plt.grid(True)
+        plt.tight_layout()
+        plt.show()
+
+
+def pareto_plot_hybrid(scenario_data, cost_data, ems_data, uses, ep_cv_cases):
+
+    manual_colors = {
+        'upgr': 'seagreen', 'meth': 'springgreen',
+        'smr': 'teal', 'e-smr': 'lightseagreen', 'mp': 'aquamarine'
+    }
+
+    def get_conv(pw):
+        base = pw.split("__")[0]
+        parts = base.split("_")
+        if parts[0] == "smr" and len(parts) > 1 and parts[1] == "el":
+            return "e-smr"
+        elif parts[0] == "smr":
+            return "smr"
+        else:
+            return parts[0]
+
+    def pareto_optimal(costs, emissions):
+        n = len(costs)
+        is_pareto = np.ones(n, dtype=bool)
+        for i in range(n):
+            for j in range(n):
+                if (costs[j] <= costs[i] and emissions[j] >= emissions[i]) and \
+                   (costs[j] < costs[i] or emissions[j] > emissions[i]):
+                    is_pareto[i] = False
+                    break
+        return is_pareto
+    
+    # Define figure
+    n = len(uses)
+    m = 1
+    
+    if n > 4:
+        m = 2
+        n = int(n / 2)
+    fig, axes = plt.subplots(m, n)#, sharex=True, sharey=True)
+    axes = np.array(axes).flatten()
+    # Ensure axes iterable
+    if n == 1:
+        axes = [axes]
+
+    ep_cv_styles = {
+    ep_cv_cases[0]: {'linestyle': ':', 'alpha': 0.4, 'color': 'lightgray'},
+    ep_cv_cases[1]: {'linestyle': '-.', 'alpha': 0.5, 'color': 'lightblue'},
+    ep_cv_cases[2]: {'linestyle': '--', 'alpha': 0.6, 'color': 'lightgreen'},
+    ep_cv_cases[3]: {'linestyle': '-', 'alpha': 0.7, 'color': 'khaki'},
+    }
+    ep_cv_colors = {
+    ep_cv_cases[0]: 'lightgray',
+    ep_cv_cases[1]: 'lightblue',
+    ep_cv_cases[2]: 'lightgreen',
+    ep_cv_cases[3]: 'khaki',
+    }
+
+    for ax, use in zip(axes, uses):
+        min_cost = []
+        max_cost = []
+        min_ems = []
+        max_ems = []
+        # Loop over selected EP–CV cases
+        for (ep, cv) in ep_cv_cases:
+    
+            key = f"EP: {ep}, CV: {cv}"
+    
+            cost_pw = cost_data[key]
+            em_pw = ems_data[key]
+    
+            costs = []
+            emissions = []
+            colors = []
+    
+            for pw in cost_pw:
+    
+                if pw.split("__")[2] != use:
+                    continue
+    
+                em = em_pw.get(pw, None)
+                if em is None:
+                    continue
+    
+                costs.append(cost_pw[pw])
+                emissions.append(em)
+                colors.append(manual_colors.get(get_conv(pw), 'gray'))
+    
+            if len(costs) == 0:
+                continue
+    
+            costs = np.array(costs)
+            emissions = np.array(emissions)
+            
+            style = ep_cv_styles.get((ep, cv))#, {'linestyle': ':', 'alpha': 0.3, 'color': 0.5})
+            
+            # # Create case surfaces
+            # points = np.vstack([costs, emissions]).T
+            # hull = ConvexHull(points)
+            # # Fill area
+            # ax.fill(points[hull.vertices,0],
+            #         points[hull.vertices,1],
+            #         color=ep_cv_colors[(ep, cv)],
+            #         alpha=0.2
+            #         )
+            
+            # Example points (5 points per EP-CV case)
+            points_case = np.column_stack((costs, emissions))
+
+            # Compute centroid
+            centroid = points_case.mean(axis=0)
+
+            # Compute angles of points relative to centroid
+            angles = np.arctan2(points_case[:,1] - centroid[1],
+                                points_case[:,0] - centroid[0])
+
+            # Sort points by angle (counter-clockwise)
+            order = np.argsort(angles)
+            points_sorted = points_case[order]
+
+            # Create a closed polygon
+            poly = Polygon(points_sorted, closed=True,
+                           facecolor=ep_cv_colors[(ep, cv)], alpha=0.2)
+            ax.add_patch(poly)
+            
+            # Plot all points (faint)
+            ax.scatter(costs, emissions, c=colors, alpha=1, s=30, linewidth=1, edgecolor=style['color'], zorder=3)
+    
+            # Connect all points of the same EP–CV case with a light line
+            # Sort points by cost for a nice line
+            # all_order = np.argsort(costs)
+            # ax.plot(costs[all_order], emissions[all_order], linestyle=style['linestyle'], color=style['color'], linewidth=1, alpha=style['alpha'])
+    
+            # Pareto front
+            pareto_mask = pareto_optimal(costs, emissions)
+    
+            costs_p = costs[pareto_mask]
+            ems_p = emissions[pareto_mask]
+            colors_p = np.array(colors)[pareto_mask]
+    
+            # Sort for line
+            order = np.argsort(costs_p)
+            costs_p = costs_p[order]
+            ems_p = ems_p[order]
+            colors_p = colors_p[order]
+            
+            # Connect front
+            ax.plot(costs_p, ems_p, linestyle='-', color=style['color'], linewidth=1.5,
+                    label=f"EP={ep}, CV={cv}", markersize=0, zorder=1)
+            
+            # Plot Pareto points
+            ax.scatter(costs_p, ems_p, c=colors_p, s=30, linewidth=1, edgecolor=style['color'], zorder=5)
+            
+            # Min and max values
+            min_cost.append(min(costs))
+            max_cost.append(max(costs))
+            min_ems.append(min(emissions))
+            max_ems.append(max(emissions))
+            
+        # Axis limits
+        x_min = math.floor(min(min_cost)/1e7)*1e7
+        x_max = math.ceil(max(max_cost)/1e7)*1e7
+        y_min = math.floor(min(min_ems)/1e5)*1e5
+        y_max = math.ceil(max(max_ems)/1e5)*1e5
+        ax.set_xlim(x_min, x_max)
+        ax.set_ylim(y_min, y_max)
+        # ax.set_xlim(-100000000,300000000)
+        # ax.set_ylim(0,1500000)
+        
+        # LCCA lines
+        # candidate_lcca = np.array(range(-500,500,50))
+        candidate_lcca = np.array([-300,-200,-100,100,200,300])
+        
+        # Select only LCCA lines that appear in the subplot
+        visible_lcca = []
+        for lcca in candidate_lcca:
+            if lcca == 0:
+                # 0 slope line is horizontal at y=0
+                if y_min <= 0 <= y_max:
+                    visible_lcca.append(lcca)
+            else:
+                # Compute y at x_min and x_max
+                y_start = x_min / lcca
+                y_end   = x_max / lcca
+                # Check if line intersects y-axis range
+                if (y_min <= y_start <= y_max) or (y_min <= y_end <= y_max) or (y_start < y_min and y_end > y_max) or (y_start > y_max and y_end < y_min):
+                    visible_lcca.append(lcca)
+        
+        x_vals = np.linspace(x_min, x_max, 100)
+
+        for lcca in visible_lcca:
+            if lcca == 0:
+                # horizontal line at y=0
+                if y_min <= 0 <= y_max:
+                    ax.hlines(0, x_min, x_max, linestyle='dashed', color='gray', linewidth=0.8)
+                    # Place label at top of subplot
+                    ax.text(x_max, y_max, f"{lcca}", fontsize=8, verticalalignment='bottom', horizontalalignment='right')
+                continue
+    
+            # Compute x at y_min and y_max
+            x_at_ymin = lcca * y_min
+            x_at_ymax = lcca * y_max
+    
+            # The x-range is clipped by axis limits
+            x_line_min = max(min(x_at_ymin, x_at_ymax), x_min)
+            x_line_max = min(max(x_at_ymin, x_at_ymax), x_max)
+    
+            x_vals = np.linspace(x_line_min, x_line_max, 100)
+            y_vals = x_vals / lcca
+    
+            ax.plot(x_vals, y_vals, linestyle='dashed', color='gray', linewidth=0.8)
+            # Force label at the **top of the plot**
+            x_label = lcca * y_max
+            x_label = np.clip(x_label, x_min, x_max)  # ensure it stays inside x-limits
+            ax.text(x_label, y_max, f"{lcca}", fontsize=8, verticalalignment='bottom', horizontalalignment='center')
+        # ---------------------------
+        # Iso-LCCA lines
+        # ---------------------------
+        # lcca_vals = [-200, -100, -50, 0, 50, 100, 200]
+    
+        # x = np.linspace(ax.get_xlim()[0], ax.get_xlim()[1], 100)
+    
+        # for lcca in lcca_vals:
+        #     y = x / lcca if lcca != 0 else np.zeros_like(x)
+    
+        #     ax.plot(x, y, linestyle='dashed', linewidth=0.8, color='gray')
+    
+        #     # Label (optional)
+        #     if lcca != 0:
+        #         ax.text(x[-1], y[-1], f"{lcca}", fontsize=8)
+    
+        # Axis labels
+        ax.set_xlabel("Cost difference [€/MWh]")
+        ax.set_ylabel("Emission reduction [tCO₂eq/MWh]")
+        ax.grid(True)
+
+    ax.set_title(f"End-use: {use}")
+    plt.show()
     
     
+def npc_breakdown(data, uses):
+    """
+    """
+    def get_conv(pw): # function for extracting pw
+        base = pw.split("__")[0]
+        parts = base.split("_")
+        if parts[0] == "smr" and len(parts) > 1 and parts[1] == "el":
+            return "e-smr"
+        elif parts[0] == "smr":
+            return "smr"
+        else:
+            return parts[0]
     
+    # Define figure
+    n = len(uses)
+    m = 1
     
+    if n > 4:
+        m = 2
+        n = int(n / 2)
+    fig, axes = plt.subplots(m, n)#, sharex=True, sharey=True)
+    axes = np.array(axes).flatten()
+    # Ensure axes iterable
+    if n == 1:
+        axes = [axes]
+    plt.grid(True,zorder=1, axis='y')
+    
+    pos_colors = ['seagreen','mediumseagreen','springgreen','teal','lightgray','gold','lemonchiffon']#,'lightseagreen','mediumturquoise']
+    pos_hatch = ['','','','','','','...']
+    pos_edge = ['seagreen','mediumseagreen','springgreen','teal','lightgray','gold','gold']
+    neg_colors = ['mediumpurple','gray','darkgray']
+    neg_hatch = ['','','...']
+    neg_edge = ['mediumpurple','gray','gray']
+    
+    width = 0.5
+    x_labels = []
+    x_positions = []
+    min_lim = 0
+    max_lim = 0
+    z = 0 # ax counter
+    for ax, use in zip(axes, uses):
+        y = 0 # PW counter
+        for pw in data.pathways:
+            if pw.split("__")[2] != use: # Only keep pathways with the chosen utilisation sector
+                continue
+            x_labels.append(get_conv(pw))
+            
+            # Create PW and REF groups
+            group_spacing = 2.0   # distance between pathway groups
+            bar_offset = 0.4      # distance between pathway and reference bar
+            width = 0.6
+            x_base = y * group_spacing
+            x_pw = x_base - bar_offset
+            x_ref = x_base + bar_offset
+            
+            x_positions.append(x_base)
+            
+            npc_data = {
+                'Biogas': (data.pathways[pw]['Conversion'].prod_npc_bg) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                'Conversion technology': (data.pathways[pw]['Conversion'].prod_npc_tech) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                'Distribution': (data.pathways[pw]['Distribution'].dist_npc - data.pathways[pw]['Distribution'].dist_npc_el) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                'End-use technology': (data.pathways[pw]['End-use'].pw_use_capex) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                'CDR': (data.pathways[pw]['Conversion'].prod_npc_cdr + data.pathways[pw]['End-use'].pw_tot_cdr_cost) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                'Electricity low': (data.pathways[pw]['Conversion'].prod_npc_el + data.pathways[pw]['Distribution'].dist_npc_el + data.pathways[pw]['End-use'].pw_tot_el_cost) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                'Electricity high': (data.pathways[pw]['Conversion'].prod_npc_el + data.pathways[pw]['Distribution'].dist_npc_el + data.pathways[pw]['End-use'].pw_tot_el_cost) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                }
+            ref_data = data.pathways[pw]['End-use'].ref_npc * data.pathways[pw]['Conversion'].bg_energy_factor
+            bottom_pos = np.zeros(1)
+            
+            i = 0 # counter
+            for boolean, npc_dat in npc_data.items():
+                p = ax.bar(x_pw, npc_dat, width, label=boolean if x_pw == 0 else None, bottom=bottom_pos, color=pos_colors[i], hatch=pos_hatch[i], edgecolor=pos_edge[i], zorder=2)
+                bottom_pos += npc_dat
+                i += 1
+            if sum(npc_data.values()) > max_lim:
+                max_lim = math.ceil(sum(npc_data.values())/100) * 100
+                
+            negative_data = {
+                'By-products': (data.pathways[pw]['Conversion'].prod_npc_bp) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                'Carbon balance (low)': (data.pathways[pw]['Conversion'].prod_npc_co2 + data.pathways[pw]['End-use'].pw_tot_co2_cost - data.pathways[pw]['End-use'].pw_tot_co2_income) * data.pathways[pw]['Conversion'].bg_energy_factor, #   
+                'Carbon balance (high)': (data.pathways[pw]['Conversion'].prod_npc_co2 + data.pathways[pw]['End-use'].pw_tot_co2_cost - data.pathways[pw]['End-use'].pw_tot_co2_income) * data.pathways[pw]['Conversion'].bg_energy_factor, #   
+                }
+            
+            i = 0 # counter
+            bottom_neg = np.zeros(1)
+            for boolean, neg_data in negative_data.items():
+                p = ax.bar(x_pw, neg_data, width, label=boolean if x_pw == 0 else None, bottom=bottom_neg, color=neg_colors[i], hatch=neg_hatch[i], edgecolor=neg_edge[i], zorder=2)
+                bottom_neg += neg_data
+                i += 1
+            if sum(negative_data.values()) < min_lim:
+                min_lim = math.floor(sum(negative_data.values())/100) * 100
+
+            # Plot total values as markers
+            # total_values = np.array([data.pathways[pw]['NPC total'] * data.pathways[pw]['Conversion'].bg_energy_factor])
+            total_values_min = np.array([(data.pathways[pw]['NPC total'] + (data.pathways[pw]['Conversion'].prod_npc_co2 + data.pathways[pw]['End-use'].pw_tot_co2_cost - data.pathways[pw]['End-use'].pw_tot_co2_income)) * data.pathways[pw]['Conversion'].bg_energy_factor])
+            total_values_max = np.array([(data.pathways[pw]['NPC total'] + (data.pathways[pw]['Conversion'].prod_npc_el + data.pathways[pw]['Distribution'].dist_npc_el + data.pathways[pw]['End-use'].pw_tot_el_cost)) * data.pathways[pw]['Conversion'].bg_energy_factor])
+            # ax.plot(x_pw, total_values, ls='', marker='o', color='k', zorder=2)
+            ax.plot(x_pw, total_values_min, ls='', marker='o', color='k', zorder=2)
+            ax.plot(x_pw, total_values_max, ls='', marker='o', color='k', zorder=2)
+            ax.plot([x_pw, x_pw], [total_values_min, total_values_max], color='black', linewidth=1)
+            
+            # Plot reference cost
+            ref_values = np.array([data.pathways[pw]['NPC ref'] * data.pathways[pw]['Conversion'].bg_energy_factor])
+            # ax.plot(x_pw, ref_values, ls='-', marker='d', color='k', zorder=2)
+            ax.bar(x_ref, ref_values, width, color='lightgray', edgecolor='black', hatch='//', label='Reference' if y == 0 else None, zorder=2)
+            # ax.plot([x_pw, x_ref], [total_values, ref_values], color='black', linewidth=1)
+            
+            if sum(ref_values) > max_lim:
+                max_lim = math.ceil(sum(ref_values)/50) * 50
+            
+            y += 1
+            
+            ax.grid(True,zorder=1, axis='y')
+            ax.set_xticks(x_positions)
+            ax.set_xticklabels(x_labels, rotation=45, ha='right')
+            ax.set_ylim(min_lim,max_lim)
+            # ax.set_ylim(-100,700)
+            if z == 0:
+                ax.set_ylabel('C$_{PW}$ per input biogas [€/MWh]')
+        z += 1
+    plt.legend(loc='upper left')
+    plt.tight_layout()
+    plt.show()
+        
     
     
     

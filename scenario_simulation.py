@@ -20,7 +20,7 @@ class Biogas():
     """
     # Class attributes
     bg_flh = 8000
-    bg_co2_frac = 0.37
+    bg_co2_frac = 0.4
 
     
     def __init__(self, scenario, time):
@@ -108,46 +108,50 @@ class Carbon():
                 # Gaseous
                 self.co2_value = 100 # [€/tCO2]
                 self.co2_chain_leakage = 0.01
-                self.co2_cdr_cost = 90 # [€/tCO2]
-                self.co2_ems = 0.06 # [tCO2/tCO2eq]
+                self.co2_cdr_cost = 160 # [€/tCO2]
+                self.co2_cdr_cost_use = 150 # [€/tCO2]
+                self.co2_ems = 0.055 # [tCO2/tCO2eq]
                 # Solid
                 self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
                 self.mpc_chain_leakage = 0.1 # Assuming soil storage
-                self.mpc_cdr_cost = 80 # [€/tMPC] 
-                self.mpc_ems = 0.045 # [tCO2/tMPC]
+                self.mpc_cdr_cost = 45 # [€/tMPC] 
+                self.mpc_ems = 0.025 # [tCO2/tMPC]
             elif time == 'lt':
                 # Gaseous
                 self.co2_value = 100 # [€/tCO2]
                 self.co2_chain_leakage = 0.01
-                self.co2_cdr_cost = 60 # [€/tCO2]
-                self.co2_ems = 0.05 # [tCO2/tCO2eq]
+                self.co2_cdr_cost = 100 # [€/tCO2]
+                self.co2_cdr_cost_use = 80 # [€/tCO2]
+                self.co2_ems = 0.045 # [tCO2/tCO2eq]
                 # Solid
                 self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
                 self.mpc_chain_leakage = 0.1 # Assuming soil storage
-                self.mpc_cdr_cost = 60 # [€/tMPC] 
+                self.mpc_cdr_cost = 40 # [€/tMPC] 
                 self.mpc_ems = 0.01 # [tCO2/tMPC]
         elif scenario == "hgh":
             if time == 'st':
                 # Gaseous
                 self.co2_value = 200 # [€/tCO2]
                 self.co2_chain_leakage = 0.01
-                self.co2_cdr_cost = 90 # [€/tCO2]
-                self.co2_ems = 0.06 # [tCO2/tCO2eq]
+                self.co2_cdr_cost = 160 # [€/tCO2]
+                self.co2_cdr_cost_use = 150 # [€/tCO2]
+                self.co2_ems = 0.055 # [tCO2/tCO2eq]
                 # Solid
                 self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
                 self.mpc_chain_leakage = 0.1 # Assuming soil storage
-                self.mpc_cdr_cost = 80 # [€/tMPC]
-                self.mpc_ems = 0.045 # [tCO2/tMPC]
+                self.mpc_cdr_cost = 45 # [€/tMPC]
+                self.mpc_ems = 0.025 # [tCO2/tMPC]
             if time == 'lt':
                 # Gaseous
                 self.co2_value = 200 # [€/tCO2]
                 self.co2_chain_leakage = 0.01
-                self.co2_cdr_cost = 60 # [€/tCO2]
-                self.co2_ems = 0.05 # [tCO2/tCO2eq]
+                self.co2_cdr_cost = 100 # [€/tCO2]
+                self.co2_cdr_cost_use = 80 # [€/tCO2]
+                self.co2_ems = 0.045 # [tCO2/tCO2eq]
                 # Solid
                 self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
                 self.mpc_chain_leakage = 0.1 # Assuming soil storage
-                self.mpc_cdr_cost = 60 # [€/tMPC]
+                self.mpc_cdr_cost = 40 # [€/tMPC]
                 self.mpc_ems = 0.01 # [tCO2/tMPC]
             
 
@@ -177,7 +181,7 @@ class Electricity():
         if scenario == "li":
             if time == 'st':
                 self.price_flex = 30 # [€/MWh]
-                self.price_base = 60 # [€/MWh] Price for non-flexible end-use
+                self.price_base = 50 # [€/MWh] Price for non-flexible end-use
                 self.price_balance = 0 # [€/MWx?] Payment for balancing services
                 self.ems = 30 # [kgCO2eq/MWh]
                 self.flh_flex = 4000 # [hrs/yr]
@@ -185,7 +189,7 @@ class Electricity():
                 self.bg_st_days_flex = 5 # [days]
             elif time == 'lt':
                 self.price_flex = 25 # [€/MWh]
-                self.price_base = 75 # [€/MWh] Price for non-flexible end-use
+                self.price_base = 50 # [€/MWh] Price for non-flexible end-use
                 self.price_balance = 0 # [€/MWx?] Payment for balancing services
                 self.ems = 30 # [kgCO2eq/MWh]
                 self.flh_flex = 4000 # [hrs/yr]
@@ -202,7 +206,7 @@ class Electricity():
                 self.bg_st_days_flex = 5 # [days]
             elif time == 'lt':
                 self.price_flex = 40 # [€/MWh]
-                self.price_base = 120 # [€/MWh] Price for non-flexible end-use
+                self.price_base = 100 # [€/MWh] Price for non-flexible end-use
                 self.price_balance = 0 # [€/MWx?] Payment for balancing services
                 self.ems = 30 # [kgCO2eq/MWh]
                 self.flh_flex = 4000 # [hrs/yr]
@@ -575,24 +579,36 @@ class Scenario():
                     use_nci = 0
                     use_nci_life = 0
                     # Calculate distributed LCOE, NCI, NPC and lifetime NCI
-                    total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
-                    total_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
-                    total_npc = pw_conv.prod_npc + pw_dist.dist_npc
-                    total_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life
-                    total_bcmp_prod = pw_conv.bcmp_prod + pw_dist.bcmp_prod
+                    """ Recalculate total GHG savings with new method to be sure """
+                    deli_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
+                    deli_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
+                    deli_npc = pw_conv.prod_npc + pw_dist.dist_npc
+                    deli_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life
+                    deli_bcmp_prod = pw_conv.bcmp_prod + pw_dist.bcmp_prod
                     # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
-                    pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff, total_npc, total_nci_life, pw_conv.gas_yr, self.lifetime)
+                    pw_use.carbon_abatement(pw_conv.gas_type, deli_lcoe, deli_nci, pw_conv.bg_eff, deli_npc, deli_nci_life, pw_conv.gas_yr, self.lifetime, self.electricity.price_base, pw_dist.p_o, self.carbon)
+                    total_lcoe = deli_lcoe
+                    total_nci =  deli_nci
+                    total_npc = pw_use.tot_npc
+                    total_nci_life = deli_nci_life
+                    total_bcmp_prod = deli_bcmp_prod
                     pw_use.competitiveness(self.alternatives)
                     # Store pathway data
                     pathway = f"{conv_name}__{dist_name}__{use_name}"
                     self.pathways[pathway] = {
                         'LCOE': total_lcoe,
                         'LCOX': pw_use.pw_lcox,
-                        'NPC': total_npc,
+                        'NPC deli': deli_npc,
+                        'NPC total': pw_use.pw_npc,
+                        'NPC ref': pw_use.pw_ref_npc,
+                        'NPC diff': pw_use.pw_npc - pw_use.pw_ref_npc,
+                        'NPC breakdown': pw_use.pw_npc_breakdown,
+                        'NPC ref breakdown': pw_use.pw_ref_npc_breakdown,
                         'NCI': total_nci,
                         'NCI life': total_nci_life,
                         'CO2eq stored': pw_conv.co2eq_stored / 1000,
                         'Avoided CO2': pw_use.pw_co2_avoided,
+                        'Carbon balance': {'Prod CDR':pw_conv.prod_cdr_npc, 'Use CDR':-pw_use.pw_use_cdr, 'Use buy':pw_use.pw_use_buy, 'Ref ems':-pw_use.pw_ref_ems},
                         'CAC': pw_use.pw_cac,
                         'LCCA': pw_use.pw_lcca,
                         'BCMP': pw_use.pw_d_ems_bg,
@@ -687,24 +703,33 @@ class Scenario():
                         # Calculate end-use climate impact
                         use_nci = 0
                         # Calculate distributed LCOE, NCI, NPC and lifetime NCI
-                        total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
-                        total_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
-                        total_npc = pw_conv.prod_npc + pw_dist.dist_npc
-                        total_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life 
-                        total_bcmp_prod = pw_conv.bcmp_prod + pw_dist.bcmp_prod
+                        deli_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
+                        deli_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
+                        deli_npc = pw_conv.prod_npc + pw_dist.dist_npc
+                        deli_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life
+                        deli_bcmp_prod = pw_conv.bcmp_prod + pw_dist.bcmp_prod
                         # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
-                        pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff, total_npc, total_nci_life, pw_conv.gas_yr, self.lifetime)
+                        pw_use.carbon_abatement(pw_conv.gas_type, deli_lcoe, deli_nci, pw_conv.bg_eff, deli_npc, deli_nci_life, pw_conv.gas_yr, self.lifetime, self.electricity.price_base, pw_dist.p_o, self.carbon)
+                        total_lcoe = deli_lcoe
+                        total_nci =  deli_nci
+                        total_npc = pw_use.tot_npc
+                        total_nci_life = deli_nci_life
+                        total_bcmp_prod = deli_bcmp_prod
                         pw_use.competitiveness(alternatives_be_ep)
                         # Store pathway data
                         pathway = f"{conv_name}__{dist_name}__{use_name}"
                         pathways_be_ep[pathway] = {
                             'LCOE': total_lcoe,
                             'LCOX': pw_use.pw_lcox,
-                            'NPC': total_npc,
+                            'NPC deli': deli_npc,
+                            'NPC total': pw_use.pw_npc,
+                            'NPC ref': pw_use.pw_ref_npc,
+                            'NPC diff': pw_use.pw_npc - pw_use.pw_ref_npc,
                             # 'NCI': total_nci,
                             # 'NCI life': total_nci_life,
                             'CAC': pw_use.pw_cac,
                             'LCCA': pw_use.pw_lcca,
+                            'Avoided CO2': pw_use.pw_co2_avoided,
                             # 'BCMP': pw_use.pw_d_ems_bg,
                             # 'BCMP prod': total_bcmp_prod,
                             'CAC diff (EL)': pw_use.cac_diff[0],
@@ -841,24 +866,33 @@ class Scenario():
                         # Calculate end-use climate impact
                         use_nci = 0
                         # Calculate distributed LCOE, NCI, NPC and lifetime NCI
-                        total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
-                        total_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
-                        total_npc = pw_conv.prod_npc + pw_dist.dist_npc
-                        total_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life
-                        total_bcmp_prod = pw_conv.bcmp_prod + pw_dist.bcmp_prod
+                        deli_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
+                        deli_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
+                        deli_npc = pw_conv.prod_npc + pw_dist.dist_npc
+                        deli_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life
+                        deli_bcmp_prod = pw_conv.bcmp_prod + pw_dist.bcmp_prod
                         # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
-                        pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff, total_npc, total_nci_life, pw_conv.gas_yr, self.lifetime)
+                        pw_use.carbon_abatement(pw_conv.gas_type, deli_lcoe, deli_nci, pw_conv.bg_eff, deli_npc, deli_nci_life, pw_conv.gas_yr, self.lifetime, self.electricity.price_base, pw_dist.p_o, self.carbon)
+                        total_lcoe = deli_lcoe
+                        total_nci =  deli_nci
+                        total_npc = pw_use.tot_npc
+                        total_nci_life = deli_nci_life
+                        total_bcmp_prod = deli_bcmp_prod
                         pw_use.competitiveness(alternatives_be_cv)
                         # Store pathway data
                         pathway = f"{conv_name}__{dist_name}__{use_name}"
                         pathways_be_cv[pathway] = {
                             'LCOE': total_lcoe,
                             'LCOX': pw_use.pw_lcox,
-                            'NPC': total_npc,
+                            'NPC deli': deli_npc,
+                            'NPC total': pw_use.pw_npc,
+                            'NPC ref': pw_use.pw_ref_npc,
+                            'NPC diff': pw_use.pw_npc - pw_use.pw_ref_npc,
                             # 'NCI': total_nci,
                             # 'NCI life': total_nci_life,
                             'CAC': pw_use.pw_cac,
                             'LCCA': pw_use.pw_lcca,
+                            'Avoided CO2': pw_use.pw_co2_avoided,
                             # 'BCMP': pw_use.pw_d_ems_bg,
                             # 'BCMP prod': total_bcmp_prod,
                             'CAC diff (EL)': pw_use.cac_diff[0],
@@ -1002,24 +1036,33 @@ class Scenario():
                             # Calculate end-use climate impact
                             use_nci = 0
                             # Calculate distributed LCOE, NCI, NPC and lifetime NCI
-                            total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
-                            total_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
-                            total_npc = pw_conv.prod_npc + pw_dist.dist_npc
-                            total_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life
-                            total_bcmp_prod = pw_conv.bcmp_prod + pw_dist.bcmp_prod
+                            deli_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
+                            deli_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
+                            deli_npc = pw_conv.prod_npc + pw_dist.dist_npc
+                            deli_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life
+                            deli_bcmp_prod = pw_conv.bcmp_prod + pw_dist.bcmp_prod
                             # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
-                            pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff, total_npc, total_nci_life, pw_conv.gas_yr, self.lifetime)
+                            pw_use.carbon_abatement(pw_conv.gas_type, deli_lcoe, deli_nci, pw_conv.bg_eff, deli_npc, deli_nci_life, pw_conv.gas_yr, self.lifetime, self.electricity.price_base, pw_dist.p_o, self.carbon)
+                            total_lcoe = deli_lcoe
+                            total_nci =  deli_nci
+                            total_npc = pw_use.tot_npc
+                            total_nci_life = deli_nci_life
+                            total_bcmp_prod = deli_bcmp_prod
                             pw_use.competitiveness(alternatives_sens)
                             # Store pathway data
                             pathway = f"{conv_name}__{dist_name}__{use_name}"
                             pathways_sens[pathway] = {
                                 'LCOE': total_lcoe,
                                 'LCOX': pw_use.pw_lcox,
-                                'NPC': total_npc,
+                                'NPC deli': deli_npc,
+                                'NPC total': pw_use.pw_npc,
+                                'NPC ref': pw_use.pw_ref_npc,
+                                'NPC diff': pw_use.pw_npc - pw_use.pw_ref_npc,
                                 # 'NCI': total_nci,
                                 # 'NCI life': total_nci_life,
                                 'CAC': pw_use.pw_cac,
                                 'LCCA': pw_use.pw_lcca,
+                                'Avoided CO2': pw_use.pw_co2_avoided,
                                 # 'BCMP': pw_use.pw_d_ems_bg,
                                 # 'BCMP prod': total_bcmp_prod,
                                 'CAC diff': pw_use.cac_diff[0],
@@ -1101,24 +1144,33 @@ class Scenario():
                         # Calculate end-use climate impact
                         use_nci = 0
                         # Calculate distributed LCOE, NCI, NPC and lifetime NCI
-                        total_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
-                        total_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
-                        total_npc = pw_conv.prod_npc + pw_dist.dist_npc
-                        total_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life
-                        total_bcmp_prod = pw_conv.bcmp_prod + pw_dist.bcmp_prod
+                        deli_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
+                        deli_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
+                        deli_npc = pw_conv.prod_npc + pw_dist.dist_npc
+                        deli_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life
+                        deli_bcmp_prod = pw_conv.bcmp_prod + pw_dist.bcmp_prod
                         # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
-                        pw_use.carbon_abatement(pw_conv.gas_type, total_lcoe, total_nci, pw_conv.bg_eff, total_npc, total_nci_life, pw_conv.gas_yr, self.lifetime)
+                        pw_use.carbon_abatement(pw_conv.gas_type, deli_lcoe, deli_nci, pw_conv.bg_eff, deli_npc, deli_nci_life, pw_conv.gas_yr, self.lifetime, self.electricity.price_base, pw_dist.p_o, self.carbon)
+                        total_lcoe = deli_lcoe
+                        total_nci =  deli_nci
+                        total_npc = pw_use.tot_npc
+                        total_nci_life = deli_nci_life
+                        total_bcmp_prod = deli_bcmp_prod
                         pw_use.competitiveness(alternatives_bg)
                         # Store pathway data
                         pathway = f"{conv_name}__{dist_name}__{use_name}"
                         pathways_bg[pathway] = {
                             'LCOE': total_lcoe,
                             'LCOX': pw_use.pw_lcox,
-                            'NPC': total_npc,
+                            'NPC deli': deli_npc,
+                            'NPC total': pw_use.pw_npc,
+                            'NPC ref': pw_use.pw_ref_npc,
+                            'NPC diff': pw_use.pw_npc - pw_use.pw_ref_npc,
                             # 'NCI': total_nci,
                             # 'NCI life': total_nci_life,
                             'CAC': pw_use.pw_cac,
                             'LCCA': pw_use.pw_lcca,
+                            'Avoided CO2': pw_use.pw_co2_avoided,
                             # 'BCMP': pw_use.pw_d_ems_bg,
                             # 'BCMP prod': total_bcmp_prod,
                             'CAC diff (EL)': pw_use.cac_diff[0],
@@ -1156,7 +1208,124 @@ class Scenario():
         self.bg_sens = pd.DataFrame(rows)
                 
 
+    def ems_sens(self, kpi, ems_min, ems_max):
+        # Electricity emissions analysis
+        # Save original value
+        scen_el_ems = self.electricity.ems
+        self.total_ems = {}
+        for em in range(ems_min, ems_max+1, 10):
+            # Set parameter values    
+            self.electricity.ems = em # [€/MWh]
+            # Re-create alternative low-carbon technologies
+            alternatives_bg = {}
+            # Electrolytic hydrogen (large-scale, on-site?)
+            alternatives_bg['elz_h2'] = paths.Electrolysis(tech='pem', mode='alt', time=self.time_scen) # Create alternative class instance
+            alternatives_bg['elz_h2'].operation(self.electricity, self.biogas) # Simulate operation
+            alternatives_bg['elz_h2'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
+            alternatives_bg['elz_h2'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
+            # E-methane based on electrolytic hydrogen, catalytic methanation and direct air capture
+            alternatives_bg['e-ch4'] = paths.Methanation(tech='cat', co2='dac', elz='pem', mode='alt', time=self.time_scen, dac=self.dac)                        
+            alternatives_bg['e-ch4'].operation(self.electricity, self.biogas) # Simulate operation
+            alternatives_bg['e-ch4'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
+            alternatives_bg['e-ch4'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
+            
+            # Re-calculate pathway cost and climate impact
+            pathways_ems = {}
+            for conv_name, conv_cls in self.conversions.items():
+                for dist_name, dist_cls in self.distributions.items():
+                    for use_name, use_cls in self.end_uses.items():
+                        # Skip infeasible pathway combinations
+                        if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated
+                            continue
+                        # Skip distribution pathways due to gas scenario
+                        if conv_cls.gas_type == 'ch4' and dist_name not in self.gas.ch4_dist:
+                            continue
+                        elif conv_cls.gas_type == 'h2' and dist_name not in self.gas.h2_dist:
+                            continue
+                        # Create a copy of distribution class for the specific pathway
+                        pw_conv = copy.deepcopy(conv_cls)
+                        # Simulate conversion system operation
+                        pw_conv.operation(self.electricity, self.biogas)
+                        # Calculate conversion cost
+                        pw_conv.economics(self.lifetime, self.discount, self.carbon)
+                        # Calculate conversion climate impact
+                        pw_conv.emissions(self.electricity.ems, self.carbon)
+                        # Create a copy of distribution class for the specific pathway
+                        pw_dist = copy.deepcopy(dist_cls)
+                        # Calculate distribution cost
+                        pw_dist.economics(pw_conv.gas_type, pw_conv.mode, pw_conv.gas_hr, pw_conv.gas_yr, self.electricity.price_base, self.biogas.bg_flh, self.electricity.flh_flex, pw_conv.p_out, self.lifetime, self.discount)
+                        # Calculate distribution climate impact
+                        pw_dist.emissions(self.electricity.ems, self.biogas)
+                        # Create a copy of distribution class for the specific pathway
+                        pw_use = copy.deepcopy(use_cls)
+                        # Calculate end-use cost (not implemented, could be used if we need storage etc. due to electricity/gas scenarios)
+                        use_lcoe = 0
+                        # pw_use.economics(pw_conv.gas_type)
+                        # Calculate end-use climate impact
+                        use_nci = 0
+                        # Calculate distributed LCOE, NCI, NPC and lifetime NCI
+                        deli_lcoe = pw_conv.prod_lcoe + pw_dist.dist_lcoe
+                        deli_nci =  pw_conv.prod_nci + pw_dist.dist_nci  
+                        deli_npc = pw_conv.prod_npc + pw_dist.dist_npc
+                        deli_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life
+                        deli_bcmp_prod = pw_conv.bcmp_prod + pw_dist.bcmp_prod
+                        # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
+                        pw_use.carbon_abatement(pw_conv.gas_type, deli_lcoe, deli_nci, pw_conv.bg_eff, deli_npc, deli_nci_life, pw_conv.gas_yr, self.lifetime, self.electricity.price_base, pw_dist.p_o, self.carbon)
+                        total_lcoe = deli_lcoe
+                        total_nci =  deli_nci
+                        total_npc = pw_use.tot_npc
+                        total_nci_life = deli_nci_life
+                        total_bcmp_prod = deli_bcmp_prod
+                        pw_use.competitiveness(alternatives_bg)
+                        # Store pathway data
+                        pathway = f"{conv_name}__{dist_name}__{use_name}"
+                        pathways_ems[pathway] = {
+                            'LCOE': total_lcoe,
+                            'LCOX': pw_use.pw_lcox,
+                            'NPC deli': deli_npc,
+                            'NPC total': pw_use.pw_npc,
+                            'NPC ref': pw_use.pw_ref_npc,
+                            'NPC diff': pw_use.pw_npc - pw_use.pw_ref_npc,
+                            # 'NCI': total_nci,
+                            # 'NCI life': total_nci_life,
+                            'CAC': pw_use.pw_cac,
+                            'LCCA': pw_use.pw_lcca,
+                            'Avoided CO2': pw_use.pw_co2_avoided,
+                            # 'BCMP': pw_use.pw_d_ems_bg,
+                            # 'BCMP prod': total_bcmp_prod,
+                            'CAC diff (EL)': pw_use.cac_diff[0],
+                            'CAC diff (e-H2)': pw_use.cac_diff[1],
+                            'CAC diff (e-CH4)': pw_use.cac_diff[2],
+                            'BCI (EL)': pw_use.bci[0],
+                            'BCI (e-H2)': pw_use.bci[1],
+                            'BCI (e-CH4)': pw_use.bci[2],
+                            # 'Conversion': pw_conv,
+                            # 'Distribution': pw_dist,
+                            # 'End-use': pw_use
+                        }
+                        
+                        # Store KPI based on end-use and biogas price
+                        if use_name not in self.total_ems:
+                            self.total_ems[use_name] = {}   # Prepare a sub-sub-dictionary for end-use
+                        key = f'EM: {em}'
+                        if key not in self.total_ems[use_name]:
+                            self.total_ems[use_name][key] = {}   # Prepare a sub-dictionary for biogas price
+                        self.total_ems[use_name][key][conv_name] = (pathways_ems[pathway][kpi])
+            
+       # Convert dictionary to dataframe for simpler plotting         
+        rows = []
+        for use_key, em_key in self.total_ems.items():
+            # Extract biogas price from key string
+            use = use_key
+            # bg = map(int, bg_key.replace("EP:", ""))
+            for em_factor, conversion in em_key.items():
+                
+                for tech, kpis in conversion.items():
+                    row = {'Scenario': self.name, 'End-use': use_key, 'Electricity emissions': em_factor, 'Conversion': tech, f'{kpi}': kpis[0]}
+                # row.update(metrics)  # add KPI columns
+                    rows.append(row)
 
+        self.em_sens = pd.DataFrame(rows)
 
 
 

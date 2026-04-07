@@ -49,6 +49,42 @@ def lcoe(energy, capex, opex, income, disc_cost, disc_years, lt, dr):
     return lcoe
 
 
+def tot_capex(capex, opex, disc_cost, disc_years, residual, lt, dr):
+    """
+    Calculates the levelized cost of energy
+
+    Parameters
+    ----------
+    energy : TYPE
+        DESCRIPTION.
+    capex : TYPE
+        DESCRIPTION.
+    opex : TYPE
+        DESCRIPTION.
+    lifetime : TYPE
+        DESCRIPTION.
+    discount : TYPE
+        DESCRIPTION.
+
+    Returns
+    -------
+    lcoe : float
+        Levelised cost of energy [€/MWh]
+
+    """
+    op = 0
+    dc = 0 # Discrete costs
+    for i in range(1,lt+1):
+        op += opex / ((1+dr)**i)
+        if i in disc_years:
+            dc += disc_cost / ((1+dr)**i)    
+    res_value = capex * residual
+    res = res_value / ((1+dr)**i) # remaining truck lifetime value discounted
+    tot_cap = capex + op + dc - res
+    
+    return tot_cap
+
+
 def npc(capex, opex, income, disc_cost, disc_years, lt, dr):
     """
     Calculates the net present cost

@@ -7,7 +7,7 @@ Created on Fri Apr 25 13:02:30 2025
 
 """
 Script defining technological pathways and background system scenarios for analysis.
-Version: 0.1
+Version: 0.2
 
 How to use:
     Define biogas conversion, distribution, and end-use technologies using their respective abbreviations
@@ -30,10 +30,6 @@ To do:
     - Emissions from distribution (and end-use?)
     
 Comments:
-    - Focus on energy carrier, not necessarily use, i.e. CH4 conversion to H2 at use site an option?
-        - In some cases (e.g. ammonia, and partly methanol), CH4 essentially means on-site H2 production
-        - Would need to combine CH4 distribution with H2 production and use?
-            - But maye automatically inplied in some sectors, as mentioned?
     - Heat integration possible for on-site gas production (at demand)?
         - Also for upgrading before SMR/MP! (i.e. remove certain amount of heat cost/emissions)
     - Hydrogen/methane storage after conversion may be needed for flexible operation?
@@ -49,6 +45,7 @@ Comments:
         - Probably, if it's going to match the biogas flow
         - But, then we should also include H2 compression?
         
+    UPGRADING DISTRIBUTION COSTS GO DOWN WITH ROAD COMPARED TO GRID???
         
 """
 
@@ -73,7 +70,7 @@ import os
 
 # Consider creating a separate list, and overall run, for the reference technologies?
 # Consider including operational flexibility as part of the conversion technologies instead of backgroud system!
-conversion = ['upgr_as_base', 'meth_bio_bg_pem_base', 'meth_bio_bg_pem_h2flex','smr_gf_bg_base','smr_el_bg_base','mp_pla_base']
+conversion = ['upgr_as_base','meth_bio_bg_pem_base','smr_gf_bg_base','smr_el_bg_base','mp_pla_base']
 
 # Distribution technologies (to be implemented as part of gas infrastructure scenarios)
     # Road: compressed gas (road_cmp), liquefied gas (road_liq)
@@ -86,7 +83,7 @@ distribution = ['road_liq','road_cmp','grid_ext']
     # Industry: heat (iht, not implemented!), steel (stl), ammonia/fertilizer (nh3 or nh3_ccs), methanol (meoh or meoh_ccs)
     # Electricity: balancing/peak demand (pow), combined heat and power (chp)
     
-end_uses = ['hdr','pow','nh3','nh3_ccs']
+end_uses = ['hdr','nh3_ccs','meoh_ccs']
 
 """ Defining background system scenarios """
 # Biogas: small-scale (sml), large-scale (lrg)
@@ -94,9 +91,9 @@ biogas = ['lrg']
 # Gas: methane-based (ch4), hydrogen-based (h2), no grid (nan) methane as hydrogen carrier (ch4-h2; not implemented)
 gas = ['ch4','h2']
 # Electricity: low intermittency (li), high intermittency (hi) (currently only low/high prices)
-el = ['li','hi']
+el = ['li']
 # Carbon: less developed low value (low), more developed high value (high)
-carbon = ['low','hgh']
+carbon = ['hgh']
 # Location/distance: on-site (ons), short (srt), long (lng) [for on-site, is some transport there needed? either gas or substrate?]
 distance = ['srt']
 # Time: short-term (st), mid-term (mt), long-term (lt)
@@ -117,7 +114,8 @@ opt_pw_dcac_meth = {} # Optimum based on a-CAC
 
 """ Analysis """
 # Define analysis methodology
-cac_mode = 'capex' # capex/opex
+cac_mode = 'opex' # capex/opex
+sens_on = 'no' # Run sensitivity analysis
 # Run simulation
 print('Analyzing scenarios')
 for name, scen in scenarios.items():
@@ -155,44 +153,43 @@ for name, scen in scenarios.items():
         if lcox is not None and (min_lcox is None or lcox < min_lcox[1]):
             opt_pw_lcox[scen.describe()][end_use] = (path, lcox)
         # a-CAC analysis
-        dcac_el = kpis.get('CAC diff (EL)') # Store a-CAC
-        dcac_elz = kpis.get('CAC diff (e-H2)') # Store a-CAC
-        dcac_meth = kpis.get('CAC diff (e-CH4)') # Store a-CAC
-        min_dcac_el = opt_pw_dcac_el[scen.describe()].get(end_use) # Current minimum CAC
-        if dcac_el is not None and (min_dcac_el is None or dcac_el < min_dcac_el[1]):
-            opt_pw_dcac_el[scen.describe()][end_use] = (path, dcac_el)
-        min_dcac_elz = opt_pw_dcac_elz[scen.describe()].get(end_use) # Current minimum CAC
-        if min_dcac_elz is None or dcac_elz < min_dcac_elz[1]:
-            opt_pw_dcac_elz[scen.describe()][end_use] = (path, dcac_elz)
-        min_dcac_meth = opt_pw_dcac_meth[scen.describe()].get(end_use) # Current minimum CAC
-        if min_dcac_meth is None or dcac_meth < min_dcac_meth[1]:
-            opt_pw_dcac_meth[scen.describe()][end_use] = (path, dcac_meth)
+        # dcac_el = kpis.get('CAC diff (EL)') # Store a-CAC
+        # dcac_elz = kpis.get('CAC diff (e-H2)') # Store a-CAC
+        # dcac_meth = kpis.get('CAC diff (e-CH4)') # Store a-CAC
+        # min_dcac_el = opt_pw_dcac_el[scen.describe()].get(end_use) # Current minimum CAC
+        # if dcac_el is not None and (min_dcac_el is None or dcac_el < min_dcac_el[1]):
+        #     opt_pw_dcac_el[scen.describe()][end_use] = (path, dcac_el)
+        # min_dcac_elz = opt_pw_dcac_elz[scen.describe()].get(end_use) # Current minimum CAC
+        # if min_dcac_elz is None or dcac_elz < min_dcac_elz[1]:
+        #     opt_pw_dcac_elz[scen.describe()][end_use] = (path, dcac_elz)
+        # min_dcac_meth = opt_pw_dcac_meth[scen.describe()].get(end_use) # Current minimum CAC
+        # if min_dcac_meth is None or dcac_meth < min_dcac_meth[1]:
+        #     opt_pw_dcac_meth[scen.describe()][end_use] = (path, dcac_meth)
             
 # Create dataframes per end-use
 results_cac = other.dict_to_df(opt_pw_cac, 'CAC')
 results_lcca = other.dict_to_df(opt_pw_lcca, 'LCCA')
 results_bcmp = other.dict_to_df(opt_pw_bcmp, 'BCMP')
 results_lcox = other.dict_to_df(opt_pw_lcox, 'LCOX')
-results_dcac_el = other.dict_to_df(opt_pw_dcac_el, 'CAC diff (EL)')
-results_dcac_elz = other.dict_to_df(opt_pw_dcac_elz, 'CAC diff (e-H2)')
-results_dcac_meth = other.dict_to_df(opt_pw_dcac_meth, 'CAC diff (e-CH4)')
+# results_dcac_el = other.dict_to_df(opt_pw_dcac_el, 'CAC diff (EL)')
+# results_dcac_elz = other.dict_to_df(opt_pw_dcac_elz, 'CAC diff (e-H2)')
+# results_dcac_meth = other.dict_to_df(opt_pw_dcac_meth, 'CAC diff (e-CH4)')
 
 """ Plotting """
-
+scen_plot = ['Scenario 1','Scenario 2','Scenario 3','Scenario 4'] # Define specific scenario parameters to highlight
 # Plot NPC vs. BCMP (nominator and demoninator for LAC)
-# scen_plot = [] # Define specific scenario parameters to highlight
 # pw_plot = ['meoh'] # Define specific pathways to highlight
 # plot.npc_ems(scenarios, scen_plot, pw_plot, excl=[])
 
 # Plot NPC vs. BCMP with subplots per end-use (nominator and demoninator for LAC)
-scen_plot = [] # Define specific scenario parameters to highlight
-pw_plot = [] # Define specific pathways to highlight
-plot.npc_ems_split(scenarios, scen_plot, pw_plot, excl=[])
+# scen_plot = [] # Define specific scenario parameters to highlight
+# pw_plot = [] # Define specific pathways to highlight
+# plot.npc_ems_split(scenarios, scen_plot, pw_plot, excl=[])
 
 # Plot NPC vs. BCMP with subplots per end-use (nominator and demoninator for LAC)
-scen_plot = [] # Define specific scenario parameters to highlight
-pw_plot = [] # Define specific pathways to highlight
-plot.lcox_ems_split(scenarios, scen_plot, pw_plot, excl=[])
+# scen_plot = [] # Define specific scenario parameters to highlight
+# pw_plot = [] # Define specific pathways to highlight
+# plot.lcox_ems_split(scenarios, scen_plot, pw_plot, excl=[])
 
 # Carbon abatement cost comparison (include CAC substitution/difference as another marker?)
 # scen_plot = ['lrg','ch4','li','low','srt','st'] # Define specific scenario
@@ -204,16 +201,16 @@ plot.lcox_ems_split(scenarios, scen_plot, pw_plot, excl=[])
 # eu_plot = ['hdr'] # Define specific end-use
 # plot.alt_comp(scenarios, scen_plot, eu_plot)
 
-# Plot cost breakdown for selected scenario [biogas+conversion+distribution+carbon]
-scen_plot = ['lrg','ch4','hi','low','srt','st'] # Define scenario
-plot.lcoe_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
-scen_plot = ['lrg','h2','li','hgh','srt','lt'] # Define scenario
-plot.lcoe_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
+# # Plot cost breakdown for selected scenario [biogas+conversion+distribution+carbon]
+# scen_plot = ['lrg','ch4','li','low','srt','st'] # Define scenario
+# plot.lcoe_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
+# scen_plot = ['lrg','h2','li','low','srt','lt'] # Define scenario
+# plot.lcoe_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
 
-# Plot emissions breakdown for selected scenario [biogas+conversion+distribution+carbon]
-scen_plot = ['lrg','ch4','hi','low','srt','st'] # Define scenario
-plot.nci_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter 
-plot.bcmp_prod_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter 
+# # Plot emissions breakdown for selected scenario [biogas+conversion+distribution+carbon]
+# scen_plot = ['lrg','ch4','li','low','srt','st'] # Define scenario
+# plot.nci_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter 
+# plot.bcmp_prod_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter 
 # scen_plot = ['lrg','h2','li','hgh','lng','lt'] # Define scenario (no difference as of now)
 # plot.nci_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but doesn't matter (yet)
 
@@ -222,6 +219,12 @@ plot.bcmp_prod_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but does
 # pw_plot = ['mp_pla_base','grid_ext','hdr'] # Define pathway [conversion, distribution, end-use]
 # plot.lcoe_breakdown_single(scenarios, scen_plot, pw_plot)
 
+# Make a bar chart for NPC breakdown. Separate based on scenarios and end-use. Include reference as a line?
+    # Emissions/efficiency/LCCA on right axis?
+for scen in scen_plot:
+    name = 'S'+scen.split(' ')[1]
+    plot.npc_breakdown(data=scenarios[name], uses=end_uses)
+
 # Plot scenario matrix for selected end-use
 # plot.scenario_matrix_techs(results_lcca, 'hdr', '')
 # plot.scenario_matrix_techs(results_lcox, 'hdr', '')
@@ -229,24 +232,31 @@ plot.bcmp_prod_breakdown(scenarios, scen_plot, 'hdr') # Can set end-use but does
 
 # Plot scenario matrix for all end-uses
 # plot.scenario_matrix_techs_tot(results_lcca, end_uses, '')
-plot.scenario_matrix_techs_tot(results_lcox, end_uses, '')
+# plot.scenario_matrix_techs_tot(results_lcox, end_uses, '')
 # plot.scenario_matrix_techs_tot(results_bcmp, end_uses, '')
 
 # Determine flexibility benefits (percentages) and plot (floating bar chart)
 # flex_comp = kpi.flex_comp(scenarios, plot='yes')
 
 # Sensitivity analysis/break-even values
-sens_kpi = 'LCOX'
+sens_kpi = 'LCCA'
 sens_use = end_uses
-sens_scens = []#['Scenario 1','Scenario 2','Scenario 11','Scenario 12']
+sens_scens = ['Scenario 1','Scenario 2','Scenario 3','Scenario 4']
 ep_breakeven = pd.DataFrame()
 cv_breakeven = pd.DataFrame()
 bg_sens = pd.DataFrame()
+el_ems = pd.DataFrame()
 alt_cacs = pd.DataFrame()
 alt_lcoe = pd.DataFrame()
+alt_lcoe_npc = pd.DataFrame()
+alt_lcoe_co2 = pd.DataFrame()
 ep_cv_breakeven = {}
+ep_cv_breakeven_npc = {}
+ep_cv_breakeven_co2 = {}
 scen_count = 1
 for scen in scenarios: # Run sensitivity analysis for all scenarios
+    if sens_on == 'no' or sens_on == 'No':
+        continue
     if scenarios[scen].name in sens_scens:
         use_count = 1
         for uses in sens_use:
@@ -260,6 +270,27 @@ for scen in scenarios: # Run sensitivity analysis for all scenarios
             alt_lcoe = pd.concat([alt_lcoe, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].electricity.price_base], 'e-H2': [scenarios[scen].alternatives['elz_h2'].prod_lcoe], 'e-CH4': [scenarios[scen].alternatives['e-ch4'].prod_lcoe]})])
             ep_cv_breakeven[scenarios[scen].name] = scenarios[scen].total_sens   
             use_count += 1
+            # NPC sensitivity
+            scenarios[scen].sensitivity(uses=[uses], kpi='NPC diff', ep_min=0, ep_max=200, cv_min=0, cv_max=500, bg_min=0, bg_max=100) 
+            # bg_sens_npc = pd.concat([bg_sens, scenarios[scen].bg_sens])
+            alt_path_npc = next((p for p in scenarios[scen].pathways if p.split("__")[-1] == uses), None)
+            # alt_cacs = pd.concat([alt_cacs, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_el], 'e-H2': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_elz], 'e-CH4': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_meth]})])
+            alt_lcoe_npc = pd.concat([alt_lcoe_npc, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].electricity.price_base], 'e-H2': [scenarios[scen].alternatives['elz_h2'].prod_lcoe], 'e-CH4': [scenarios[scen].alternatives['e-ch4'].prod_lcoe]})])
+            ep_cv_breakeven_npc[scenarios[scen].name] = scenarios[scen].total_sens   
+            # Avoided CO2 sensitivity (shouldn't be needed since no variation)
+            scenarios[scen].sensitivity(uses=[uses], kpi='Avoided CO2', ep_min=0, ep_max=200, cv_min=0, cv_max=500, bg_min=0, bg_max=100) 
+            # bg_sens_co2 = pd.concat([bg_sens, scenarios[scen].bg_sens])
+            alt_path_co2 = next((p for p in scenarios[scen].pathways if p.split("__")[-1] == uses), None)
+            # alt_cacs = pd.concat([alt_cacs, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_el], 'e-H2': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_elz], 'e-CH4': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_meth]})])
+            alt_lcoe_co2 = pd.concat([alt_lcoe_co2, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].electricity.price_base], 'e-H2': [scenarios[scen].alternatives['elz_h2'].prod_lcoe], 'e-CH4': [scenarios[scen].alternatives['e-ch4'].prod_lcoe]})])
+            ep_cv_breakeven_co2[scenarios[scen].name] = scenarios[scen].total_sens  
+            
+            # Emission sensitivity
+            scenarios[scen].ems_sens(kpi='Avoided CO2', ems_min=0, ems_max=1000)
+            el_ems = pd.concat([el_ems, scenarios[scen].em_sens])
+            """ MAY HAVE TO CALCULATE AVOIDED EMISSIONS FOR ALTERNATIVE TECHNOLOGIES AS WELL """
+            alt_ems = pd.concat([alt_ems, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].electricity.ems], 'e-H2': [scenarios[scen].alternatives['elz_h2'].prod_lcoe], 'e-CH4': [scenarios[scen].alternatives['e-ch4'].prod_lcoe]})])
+            
         scen_count += 1
 # Electricity price conversion switches
 # plot.gas_switches(ep_breakeven, sens_scens[0])
@@ -269,14 +300,29 @@ for scen in scenarios: # Run sensitivity analysis for all scenarios
 # for uses in sens_use:
 #     plot.ep_cv_breakeven_grid(scenario_data=ep_cv_breakeven[sens_scens[0]], use=uses, kpi_label=sens_kpi)
 for scen in sens_scens:
-    plot.ep_cv_breakeven_grid_tot(scenario_data=ep_cv_breakeven[scen], uses=sens_use, kpi_label=sens_kpi)
+    if sens_on == 'no' or sens_on == 'No':
+        continue
+    plot.ep_cv_breakeven_grid_tot(scenario_data=ep_cv_breakeven_npc[scen], uses=sens_use, kpi_label='NPC diff')
+    # plot.ep_cv_breakeven_grid_tot_pareto(scenario_data=ep_cv_breakeven[scen], cost_data=ep_cv_breakeven_npc[scen], ems_data=ep_cv_breakeven_co2[scen], uses=sens_use, kpi_label=sens_kpi)
+# Pareto plots with EP-CV scenarios
+ep_cv_cases = [(50,100),(100, 100),(50, 200),(100, 200)] # [Low E, Low C], [High E, Low C], [Low E, High C], [High E, High C]
+for scen in sens_scens:
+    if sens_on == 'no' or sens_on == 'No':
+        continue
+    plot.pareto_plot_hybrid(scenario_data=ep_cv_breakeven[scen], cost_data=ep_cv_breakeven_npc[scen], ems_data=ep_cv_breakeven_co2[scen], uses=sens_use, ep_cv_cases=ep_cv_cases)
 # Biogas cost (line chart showing CAC for different conversions and fix line for alternative CAC?)
 # plot.bg_sensitivity_cca(data=bg_sens, scenario=sens_scens[0], use=sens_use, alts=alt_cacs)
-plot.bg_sensitivity_lcoe(data=bg_sens, scenario=sens_scens[0], use=sens_use[0], alts=alt_lcoe, split='yes')
+if sens_scens and sens_on != 'no' and sens_on != 'No':
+    plot.bg_sensitivity_lcoe(data=bg_sens, scenario=sens_scens[0], use=sens_use[0], alts=alt_lcoe, split='yes')
 # Technology CAPEX (line chart showing CAC for different conversions and fix line for alternative CAC?)
 # MAKE THIS A COPY OF BIOGAS COST SENSTIVITY BUT FOR CAPEX.
 # MAY NEED TO IMPLEMENT A CAPEX MULTIPLICATION FACTOR THROUGHOUT THE PATHWAY __INIT__ FUNCTIONS!
 
+# Emissions sensitivity
+    # Include Avoided CO2 in sensitivity loop and vary electricity emission factor
+    # Plot as line chart with different plots for scenarios and subplots for end-uses (may be little difference)
+if sens_scens and sens_on != 'no' and sens_on != 'No':
+    plot.ems_sensitivity_avoided(data=em_sens, scenario=sens_scens[0], use=sens_use[0], alts=alt_lcoe, split='yes')
 
 
 
