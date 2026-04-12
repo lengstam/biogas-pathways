@@ -115,6 +115,23 @@ def npc(capex, opex, income, disc_cost, disc_years, lt, dr):
     npc = (capex + op + dc)
     
     return npc
+
+
+def pw_eff(bg_in, g_ot, c_el, c_ht, d_el, d_fl, u_el):
+    """
+    Calculates total pathway energy efficiency from conversion to end-use fuel supply.
+    
+    Returns
+    -------
+    None.
+
+    """
+    tot_eff = 100 * g_ot / (bg_in + c_el + c_ht + d_el + d_fl + u_el)
+    conv_eff = 100 * g_ot / (bg_in + c_el + c_ht)
+    dist_eff = 100 * g_ot / (bg_in + c_el + c_ht + d_el + d_fl)
+    
+    return tot_eff, conv_eff, dist_eff
+    
     
     
 def flex_comp(scenarios, plot):

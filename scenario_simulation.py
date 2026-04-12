@@ -10,6 +10,7 @@ Description...
 """
 
 import pathways as paths
+import kpis as kpi
 import copy
 import pandas as pd
 
@@ -592,6 +593,7 @@ class Scenario():
                     total_npc = pw_use.tot_npc
                     total_nci_life = deli_nci_life
                     total_bcmp_prod = deli_bcmp_prod
+                    total_pw_eff, conv_pw_eff, dist_pw_eff = kpi.pw_eff(bg_in=self.biogas.bg_ch4_yr*13.9, g_ot=pw_conv.gas_yr_en, c_el=pw_conv.el_cons_yr, c_ht=pw_conv.ht_cons_yr, d_el=pw_dist.el_cons_yr, d_fl=pw_dist.fuel_cons_yr, u_el=pw_use.el_yr)
                     pw_use.competitiveness(self.alternatives)
                     # Store pathway data
                     pathway = f"{conv_name}__{dist_name}__{use_name}"
@@ -604,6 +606,7 @@ class Scenario():
                         'NPC diff': pw_use.pw_npc - pw_use.pw_ref_npc,
                         'NPC breakdown': pw_use.pw_npc_breakdown,
                         'NPC ref breakdown': pw_use.pw_ref_npc_breakdown,
+                        'PW efficiency': total_pw_eff,
                         'NCI': total_nci,
                         'NCI life': total_nci_life,
                         'CO2eq stored': pw_conv.co2eq_stored / 1000,
@@ -624,7 +627,7 @@ class Scenario():
                         'End-use': pw_use
                     }
         
-    def sensitivity(self, uses, kpi, ep_min, ep_max, cv_min, cv_max, bg_min, bg_max):
+    def sensitivity_ep(self, uses, kpi, ep_min, ep_max, cv_min, cv_max, bg_min, bg_max, cac_mode):
         """
         Function for sensitivity analysis of pathways.
         
@@ -644,8 +647,8 @@ class Scenario():
         # Save original values
         scen_ep_base = self.electricity.price_base # [€/MWh]
         scen_ep_flex = self.electricity.price_flex # [€/MWh]
-        scen_co2_value = self.carbon.co2_value # [€/tCO2eq]
-        scen_mpc_value = self.carbon.mpc_value # [€/tMPC]
+        # scen_co2_value = self.carbon.co2_value # [€/tCO2eq]
+        # scen_mpc_value = self.carbon.mpc_value # [€/tMPC]
         
         # Determine break-even values (electricity, carbon)
         # Electricity
@@ -655,6 +658,98 @@ class Scenario():
             # Set parameter values    
             self.electricity.price_base = ep # [€/MWh]
             self.electricity.price_flex = ep # [€/MWh]
+            
+            # Re-create conversion technologies
+            self.conversions_ep = {}
+            for conv in self.conversion:
+                # Biogas upgrading
+                if 'upgr' in conv:
+                    upgr_tech = conv.split('_')[1] # What upgrading technology?
+                    upgr_mode = conv.split('_')[2] # What operational mode?
+                    self.conversions_ep[conv] = paths.Upgrading(upgr_tech, upgr_mode, self.time_scen)
+                # Methanation
+                elif 'meth' in conv:
+                    meth_tech = conv.split('_')[1] # What methanation technology?
+                    meth_co2 = conv.split('_')[2] # What CO2 source?
+                    meth_elz = conv.split('_')[3] # What electrolyzer?
+                    meth_mode = conv.split('_')[4] # What operational mode?
+                    self.conversions_ep[conv] = paths.Methanation(meth_tech, meth_co2, meth_elz, meth_mode, self.time_scen, self.dac)
+                # SMR
+                elif 'smr' in conv:
+                    smr_tech = conv.split('_')[1] # What SMR technology?
+                    smr_gas = conv.split('_')[2] # What concept (upgraded biogas or not)?
+                    smr_mode = conv.split('_')[3] # What operational mode?
+                    self.conversions_ep[conv] = paths.Reforming(smr_tech, smr_gas, smr_mode, self.time_scen)
+                # Methane pyrolysis
+                elif 'mp' in conv:
+                    mp_tech = conv.split('_')[1] # What MP technology?
+                    mp_mode = conv.split('_')[2] # What operational mode?
+                    self.conversions_ep[conv] = paths.Pyrolysis(mp_tech, mp_mode, self.time_scen)
+                # Electrolysis
+                elif 'elz' in conv and 'meth' not in conv:
+                    elz_tech = conv.split('_')[1] # What electrolyzer technology?
+                    elz_mode = conv.split('_')[2] # What operational mode?
+                    self.conversions_ep[conv] = paths.Electrolysis(elz_tech, elz_mode, self.time_scen)
+                    
+                
+            # PUT FLEXIBILITY MODE(?) IN DISTRIBUTION BASED ON CONVERSION (HOW?)
+            # Create distribution technologies (based on pathway or gas scenario)
+            self.distributions_ep = {}
+            # if 
+            for dist in self.distribution:
+                # Road distribution
+                if 'road' in dist:
+                    road_tech = dist.split('_')[1]
+                    self.distributions_ep[dist] = paths.Road(road_tech, self.gas_distribution, self.time_scen)            
+                # Gas grid distribution
+                if 'grid' in dist:
+                    grid_tech = dist.split('_')[1]
+                    self.distributions_ep[dist] = paths.Grid(grid_tech, self.gas_distribution, self.time_scen) 
+                
+                
+            # Create end-uses (Gas infrastructure could be relevant to implement into end-uses, e.g. CH4- or H2-based processes. Or should we simply assume that both options exist regardless?)
+            self.end_uses_ep = {}
+            for use in self.end_use:
+                # Heavy-duty road transport (assuming gaseous H2)
+                if 'hdr' in use:
+                    self.end_uses_ep[use] = paths.Trucks(self.time_scen, self.gas_scen, self.electricity, cac_mode)
+                # Maritime transport
+                if 'shp' in use:
+                    self.end_uses_ep[use] = paths.Shipping(self.time_scen, self.gas_scen, cac_mode)
+                # Steel
+                if 'stl' in use:
+                    if 'ccs' in use:
+                        self.end_uses_ep[use] = paths.Steel(self.gas_scen, cac_mode, use_ccs='yes') 
+                    else:
+                        self.end_uses_ep[use] = paths.Steel(self.gas_scen, cac_mode, use_ccs='no')  
+                # Ammonia
+                if 'nh3' in use:
+                    if 'ccs' in use:
+                        self.end_uses_ep[use] = paths.Ammonia(self.time_scen, self.electricity, self.gas_scen, cac_mode, use_ccs='yes') 
+                    else:
+                        self.end_uses_ep[use] = paths.Ammonia(self.time_scen, self.electricity, self.gas_scen, cac_mode, use_ccs='no')   
+                # Methanol
+                if 'meoh' in use:
+                    if 'ccs' in use:
+                        self.end_uses_ep[use] = paths.Methanol(self.time_scen, self.electricity, self.dac, self.gas_scen, cac_mode, use_ccs='yes')
+                    else:
+                        self.end_uses_ep[use] = paths.Methanol(self.time_scen, self.electricity, self.dac, self.gas_scen, cac_mode, use_ccs='no')
+                # Industrial heating
+                # if 'ht' in use:
+                    # self.end_uses[use] = paths.Heating(self.time_scen, self.gas_scen, cac_mode)  
+                # Electricity generation
+                if 'pow' in use:
+                    if 'ccs' in use:
+                        self.end_uses_ep[use] = paths.Power(self.time_scen, self.gas_scen, cac_mode, use_ccs='yes')
+                    else:
+                        self.end_uses_ep[use] = paths.Power(self.time_scen, self.gas_scen, cac_mode, use_ccs='no')
+                # Combined heat and power generation
+                if 'chp' in use:
+                    if 'ccs' in use:
+                        self.end_uses_ep[use] = paths.CHP(self.time_scen, self.gas_scen, self.carbon, cac_mode, use_ccs='yes')
+                    else:
+                        self.end_uses_ep[use] = paths.CHP(self.time_scen, self.gas_scen, self.carbon, cac_mode, use_ccs='no')
+            
             # Re-create alternative low-carbon technologies
             alternatives_be_ep = {}
             # Electrolytic hydrogen (large-scale, on-site?)
@@ -670,9 +765,9 @@ class Scenario():
             
             # Re-calculate pathway cost and climate impact
             pathways_be_ep = {}
-            for conv_name, conv_cls in self.conversions.items():
-                for dist_name, dist_cls in self.distributions.items():
-                    for use_name, use_cls in self.end_uses.items():
+            for conv_name, conv_cls in self.conversions_ep.items():
+                for dist_name, dist_cls in self.distributions_ep.items():
+                    for use_name, use_cls in self.end_uses_ep.items():
                         # Skip infeasible pathway combinations
                         if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated
                             continue
@@ -810,6 +905,26 @@ class Scenario():
         # Restore original EP
         self.electricity.price_base = scen_ep_base # [€/MWh]
         self.electricity.price_flex = scen_ep_flex # [€/MWh]
+    
+    def sensitivity_cv(self, uses, kpi, ep_min, ep_max, cv_min, cv_max, bg_min, bg_max, cac_mode):
+        """
+        Function for sensitivity analysis of pathways.
+        
+        Included aspects:
+            - 2D plot of electricity and carbon value variations for specific end-use (scenario defined through calling).
+            - Floating bar charts showing break-even value between CH4 and H2 for electricity and carbon price (this needs multiple scenarios?).
+            - Show how preference between CH4 and H2 changes with road transport distance (if distance is included in model).
+            - Somehow show how the CAC changes with biogas cost and technology CAPEX (separately).
+            
+        Is it more clear if a specific end-use is chosen?
+
+        Returns
+        -------
+        None.
+
+        """
+        scen_co2_value = self.carbon.co2_value # [€/tCO2eq]
+        scen_mpc_value = self.carbon.mpc_value # [€/tMPC]
         
         # Carbon
         self.total_be_cv = {}
@@ -818,6 +933,98 @@ class Scenario():
             # Set parameter values    
             self.carbon.co2_value = cv # [€/MWh]
             self.carbon.mpc_value = cv * 44/12 # [€/MWh]
+            
+            # Re-create conversion technologies
+            self.conversions_cv = {}
+            for conv in self.conversion:
+                # Biogas upgrading
+                if 'upgr' in conv:
+                    upgr_tech = conv.split('_')[1] # What upgrading technology?
+                    upgr_mode = conv.split('_')[2] # What operational mode?
+                    self.conversions_cv[conv] = paths.Upgrading(upgr_tech, upgr_mode, self.time_scen)
+                # Methanation
+                elif 'meth' in conv:
+                    meth_tech = conv.split('_')[1] # What methanation technology?
+                    meth_co2 = conv.split('_')[2] # What CO2 source?
+                    meth_elz = conv.split('_')[3] # What electrolyzer?
+                    meth_mode = conv.split('_')[4] # What operational mode?
+                    self.conversions_cv[conv] = paths.Methanation(meth_tech, meth_co2, meth_elz, meth_mode, self.time_scen, self.dac)
+                # SMR
+                elif 'smr' in conv:
+                    smr_tech = conv.split('_')[1] # What SMR technology?
+                    smr_gas = conv.split('_')[2] # What concept (upgraded biogas or not)?
+                    smr_mode = conv.split('_')[3] # What operational mode?
+                    self.conversions_cv[conv] = paths.Reforming(smr_tech, smr_gas, smr_mode, self.time_scen)
+                # Methane pyrolysis
+                elif 'mp' in conv:
+                    mp_tech = conv.split('_')[1] # What MP technology?
+                    mp_mode = conv.split('_')[2] # What operational mode?
+                    self.conversions_cv[conv] = paths.Pyrolysis(mp_tech, mp_mode, self.time_scen)
+                # Electrolysis
+                elif 'elz' in conv and 'meth' not in conv:
+                    elz_tech = conv.split('_')[1] # What electrolyzer technology?
+                    elz_mode = conv.split('_')[2] # What operational mode?
+                    self.conversions_cv[conv] = paths.Electrolysis(elz_tech, elz_mode, self.time_scen)
+                    
+                
+            # PUT FLEXIBILITY MODE(?) IN DISTRIBUTION BASED ON CONVERSION (HOW?)
+            # Create distribution technologies (based on pathway or gas scenario)
+            self.distributions_cv = {}
+            # if 
+            for dist in self.distribution:
+                # Road distribution
+                if 'road' in dist:
+                    road_tech = dist.split('_')[1]
+                    self.distributions_cv[dist] = paths.Road(road_tech, self.gas_distribution, self.time_scen)            
+                # Gas grid distribution
+                if 'grid' in dist:
+                    grid_tech = dist.split('_')[1]
+                    self.distributions_cv[dist] = paths.Grid(grid_tech, self.gas_distribution, self.time_scen) 
+                
+                
+            # Create end-uses (Gas infrastructure could be relevant to implement into end-uses, e.g. CH4- or H2-based processes. Or should we simply assume that both options exist regardless?)
+            self.end_uses_cv = {}
+            for use in self.end_use:
+                # Heavy-duty road transport (assuming gaseous H2)
+                if 'hdr' in use:
+                    self.end_uses_cv[use] = paths.Trucks(self.time_scen, self.gas_scen, self.electricity, cac_mode)
+                # Maritime transport
+                if 'shp' in use:
+                    self.end_uses_cv[use] = paths.Shipping(self.time_scen, self.gas_scen, cac_mode)
+                # Steel
+                if 'stl' in use:
+                    if 'ccs' in use:
+                        self.end_uses_cv[use] = paths.Steel(self.gas_scen, cac_mode, use_ccs='yes') 
+                    else:
+                        self.end_uses_cv[use] = paths.Steel(self.gas_scen, cac_mode, use_ccs='no')  
+                # Ammonia
+                if 'nh3' in use:
+                    if 'ccs' in use:
+                        self.end_uses_cv[use] = paths.Ammonia(self.time_scen, self.electricity, self.gas_scen, cac_mode, use_ccs='yes') 
+                    else:
+                        self.end_uses_cv[use] = paths.Ammonia(self.time_scen, self.electricity, self.gas_scen, cac_mode, use_ccs='no')   
+                # Methanol
+                if 'meoh' in use:
+                    if 'ccs' in use:
+                        self.end_uses_cv[use] = paths.Methanol(self.time_scen, self.electricity, self.dac, self.gas_scen, cac_mode, use_ccs='yes')
+                    else:
+                        self.end_uses_cv[use] = paths.Methanol(self.time_scen, self.electricity, self.dac, self.gas_scen, cac_mode, use_ccs='no')
+                # Industrial heating
+                # if 'ht' in use:
+                    # self.end_uses[use] = paths.Heating(self.time_scen, self.gas_scen, cac_mode)  
+                # Electricity generation
+                if 'pow' in use:
+                    if 'ccs' in use:
+                        self.end_uses_cv[use] = paths.Power(self.time_scen, self.gas_scen, cac_mode, use_ccs='yes')
+                    else:
+                        self.end_uses_cv[use] = paths.Power(self.time_scen, self.gas_scen, cac_mode, use_ccs='no')
+                # Combined heat and power generation
+                if 'chp' in use:
+                    if 'ccs' in use:
+                        self.end_uses_cv[use] = paths.CHP(self.time_scen, self.gas_scen, self.carbon, cac_mode, use_ccs='yes')
+                    else:
+                        self.end_uses_cv[use] = paths.CHP(self.time_scen, self.gas_scen, self.carbon, cac_mode, use_ccs='no')
+            
             # Re-create alternative low-carbon technologies
             alternatives_be_cv = {}
             # Electrolytic hydrogen (large-scale, on-site?)
@@ -833,9 +1040,9 @@ class Scenario():
             
             # Re-calculate pathway cost and climate impact
             pathways_be_cv= {}
-            for conv_name, conv_cls in self.conversions.items():
-                for dist_name, dist_cls in self.distributions.items():
-                    for use_name, use_cls in self.end_uses.items():
+            for conv_name, conv_cls in self.conversions_cv.items():
+                for dist_name, dist_cls in self.distributions_cv.items():
+                    for use_name, use_cls in self.end_uses_cv.items():
                         # Skip infeasible pathway combinations
                         if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated
                             continue
@@ -976,10 +1183,32 @@ class Scenario():
         self.carbon.mpc_value = scen_mpc_value # [€/tMPC]
         
         
+    def sensitivity_ep_cv(self, uses, kpi, ep_min, ep_max, cv_min, cv_max, bg_min, bg_max, cac_mode):
+        """
+        Function for sensitivity analysis of pathways.
+        
+        Included aspects:
+            - 2D plot of electricity and carbon value variations for specific end-use (scenario defined through calling).
+            - Floating bar charts showing break-even value between CH4 and H2 for electricity and carbon price (this needs multiple scenarios?).
+            - Show how preference between CH4 and H2 changes with road transport distance (if distance is included in model).
+            - Somehow show how the CAC changes with biogas cost and technology CAPEX (separately).
+            
+        Is it more clear if a specific end-use is chosen?
+
+        Returns
+        -------
+        None.
+
+        """
+        scen_ep_base = self.electricity.price_base # [€/MWh]
+        scen_ep_flex = self.electricity.price_flex # [€/MWh]
+        scen_co2_value = self.carbon.co2_value # [€/tCO2eq]
+        scen_mpc_value = self.carbon.mpc_value # [€/tMPC]
+        
         # Vary electricity price and carbon value simultaneously
         self.total_sens = {}
-        ep_step = int(round((ep_max-ep_min)/50))
-        cv_step = int(round((cv_max-cv_min)/50))
+        ep_step = 10#int(round((ep_max-ep_min)/50))
+        cv_step = 10#int(round((cv_max-cv_min)/50))
         for ep in range(ep_min,ep_max+1,ep_step): # Electricity price variation
             for cv in range(cv_min,cv_max+1,cv_step): # Carbon value variation
                 # Set parameter values    
@@ -987,6 +1216,95 @@ class Scenario():
                 self.electricity.price_flex = ep # [€/MWh]
                 self.carbon.co2_value = cv # [€/tCO2eq]
                 self.carbon.mpc_value = self.carbon.co2_value * 44/12 # [€/tMPC]
+                
+                # Re-create conversion technologies
+                self.conversions_sens = {}
+                for conv in self.conversion:
+                    # Biogas upgrading
+                    if 'upgr' in conv:
+                        upgr_tech = conv.split('_')[1] # What upgrading technology?
+                        upgr_mode = conv.split('_')[2] # What operational mode?
+                        self.conversions_sens[conv] = paths.Upgrading(upgr_tech, upgr_mode, self.time_scen)
+                    # Methanation
+                    elif 'meth' in conv:
+                        meth_tech = conv.split('_')[1] # What methanation technology?
+                        meth_co2 = conv.split('_')[2] # What CO2 source?
+                        meth_elz = conv.split('_')[3] # What electrolyzer?
+                        meth_mode = conv.split('_')[4] # What operational mode?
+                        self.conversions_sens[conv] = paths.Methanation(meth_tech, meth_co2, meth_elz, meth_mode, self.time_scen, self.dac)
+                    # SMR
+                    elif 'smr' in conv:
+                        smr_tech = conv.split('_')[1] # What SMR technology?
+                        smr_gas = conv.split('_')[2] # What concept (upgraded biogas or not)?
+                        smr_mode = conv.split('_')[3] # What operational mode?
+                        self.conversions_sens[conv] = paths.Reforming(smr_tech, smr_gas, smr_mode, self.time_scen)
+                    # Methane pyrolysis
+                    elif 'mp' in conv:
+                        mp_tech = conv.split('_')[1] # What MP technology?
+                        mp_mode = conv.split('_')[2] # What operational mode?
+                        self.conversions_sens[conv] = paths.Pyrolysis(mp_tech, mp_mode, self.time_scen)
+                    # Electrolysis
+                    elif 'elz' in conv and 'meth' not in conv:
+                        elz_tech = conv.split('_')[1] # What electrolyzer technology?
+                        elz_mode = conv.split('_')[2] # What operational mode?
+                        self.conversions_sens[conv] = paths.Electrolysis(elz_tech, elz_mode, self.time_scen)
+                    
+                # PUT FLEXIBILITY MODE(?) IN DISTRIBUTION BASED ON CONVERSION (HOW?)
+                # Re-create distribution technologies (based on pathway or gas scenario)
+                self.distributions_sens = {}
+                # if 
+                for dist in self.distribution:
+                    # Road distribution
+                    if 'road' in dist:
+                        road_tech = dist.split('_')[1]
+                        self.distributions_sens[dist] = paths.Road(road_tech, self.gas_distribution, self.time_scen)            
+                    # Gas grid distribution
+                    if 'grid' in dist:
+                        grid_tech = dist.split('_')[1]
+                        self.distributions_sens[dist] = paths.Grid(grid_tech, self.gas_distribution, self.time_scen) 
+                    
+                # Create end-uses (Gas infrastructure could be relevant to implement into end-uses, e.g. CH4- or H2-based processes. Or should we simply assume that both options exist regardless?)
+                self.end_uses_sens = {}
+                for use in self.end_use:
+                    # Heavy-duty road transport (assuming gaseous H2)
+                    if 'hdr' in use:
+                        self.end_uses_sens[use] = paths.Trucks(self.time_scen, self.gas_scen, self.electricity, cac_mode)
+                    # Maritime transport
+                    if 'shp' in use:
+                        self.end_uses_sens[use] = paths.Shipping(self.time_scen, self.gas_scen, cac_mode)
+                    # Steel
+                    if 'stl' in use:
+                        if 'ccs' in use:
+                            self.end_uses_sens[use] = paths.Steel(self.gas_scen, cac_mode, use_ccs='yes') 
+                        else:
+                            self.end_uses_sens[use] = paths.Steel(self.gas_scen, cac_mode, use_ccs='no')  
+                    # Ammonia
+                    if 'nh3' in use:
+                        if 'ccs' in use:
+                            self.end_uses_sens[use] = paths.Ammonia(self.time_scen, self.electricity, self.gas_scen, cac_mode, use_ccs='yes') 
+                        else:
+                            self.end_uses_sens[use] = paths.Ammonia(self.time_scen, self.electricity, self.gas_scen, cac_mode, use_ccs='no')   
+                    # Methanol
+                    if 'meoh' in use:
+                        if 'ccs' in use:
+                            self.end_uses_sens[use] = paths.Methanol(self.time_scen, self.electricity, self.dac, self.gas_scen, cac_mode, use_ccs='yes')
+                        else:
+                            self.end_uses_sens[use] = paths.Methanol(self.time_scen, self.electricity, self.dac, self.gas_scen, cac_mode, use_ccs='no')
+                    # Industrial heating
+                    # if 'ht' in use:
+                        # self.end_uses[use] = paths.Heating(self.time_scen, self.gas_scen, cac_mode)  
+                    # Electricity generation
+                    if 'pow' in use:
+                        if 'ccs' in use:
+                            self.end_uses_sens[use] = paths.Power(self.time_scen, self.gas_scen, cac_mode, use_ccs='yes')
+                        else:
+                            self.end_uses_sens[use] = paths.Power(self.time_scen, self.gas_scen, cac_mode, use_ccs='no')
+                    # Combined heat and power generation
+                    if 'chp' in use:
+                        if 'ccs' in use:
+                            self.end_uses_sens[use] = paths.CHP(self.time_scen, self.gas_scen, self.carbon, cac_mode, use_ccs='yes')
+                        else:
+                            self.end_uses_sens[use] = paths.CHP(self.time_scen, self.gas_scen, self.carbon, cac_mode, use_ccs='no')
                 
                 # Re-create alternative low-carbon technologies
                 alternatives_sens = {}
@@ -1003,9 +1321,9 @@ class Scenario():
                 
                 # Re-calculate pathway cost and climate impact
                 pathways_sens = {}
-                for conv_name, conv_cls in self.conversions.items():
-                    for dist_name, dist_cls in self.distributions.items():
-                        for use_name, use_cls in self.end_uses.items():
+                for conv_name, conv_cls in self.conversions_sens.items():
+                    for dist_name, dist_cls in self.distributions_sens.items():
+                        for use_name, use_cls in self.end_uses_sens.items():
                             # Skip infeasible pathway combinations
                             if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated
                                 continue
@@ -1088,6 +1406,23 @@ class Scenario():
         self.carbon.co2_value = scen_co2_value # [€/tCO2eq]
         self.carbon.mpc_value = scen_mpc_value # [€/tMPC]
         
+    def sensitivity_bg(self, uses, kpi, ep_min, ep_max, cv_min, cv_max, bg_min, bg_max, cac_mode):
+        """
+        Function for sensitivity analysis of pathways.
+        
+        Included aspects:
+            - 2D plot of electricity and carbon value variations for specific end-use (scenario defined through calling).
+            - Floating bar charts showing break-even value between CH4 and H2 for electricity and carbon price (this needs multiple scenarios?).
+            - Show how preference between CH4 and H2 changes with road transport distance (if distance is included in model).
+            - Somehow show how the CAC changes with biogas cost and technology CAPEX (separately).
+            
+        Is it more clear if a specific end-use is chosen?
+
+        Returns
+        -------
+        None.
+
+        """
         
         # Biogas cost analysis
         # Save original value
@@ -1096,6 +1431,96 @@ class Scenario():
         for bg in range(bg_min, bg_max+1, 10):
             # Set parameter values    
             self.biogas.price = bg # [€/MWh]
+            
+            # Re-create conversion technologies
+            self.conversions_bg = {}
+            for conv in self.conversion:
+                # Biogas upgrading
+                if 'upgr' in conv:
+                    upgr_tech = conv.split('_')[1] # What upgrading technology?
+                    upgr_mode = conv.split('_')[2] # What operational mode?
+                    self.conversions_bg[conv] = paths.Upgrading(upgr_tech, upgr_mode, self.time_scen)
+                # Methanation
+                elif 'meth' in conv:
+                    meth_tech = conv.split('_')[1] # What methanation technology?
+                    meth_co2 = conv.split('_')[2] # What CO2 source?
+                    meth_elz = conv.split('_')[3] # What electrolyzer?
+                    meth_mode = conv.split('_')[4] # What operational mode?
+                    self.conversions_bg[conv] = paths.Methanation(meth_tech, meth_co2, meth_elz, meth_mode, self.time_scen, self.dac)
+                # SMR
+                elif 'smr' in conv:
+                    smr_tech = conv.split('_')[1] # What SMR technology?
+                    smr_gas = conv.split('_')[2] # What concept (upgraded biogas or not)?
+                    smr_mode = conv.split('_')[3] # What operational mode?
+                    self.conversions_bg[conv] = paths.Reforming(smr_tech, smr_gas, smr_mode, self.time_scen)
+                # Methane pyrolysis
+                elif 'mp' in conv:
+                    mp_tech = conv.split('_')[1] # What MP technology?
+                    mp_mode = conv.split('_')[2] # What operational mode?
+                    self.conversions_bg[conv] = paths.Pyrolysis(mp_tech, mp_mode, self.time_scen)
+                # Electrolysis
+                elif 'elz' in conv and 'meth' not in conv:
+                    elz_tech = conv.split('_')[1] # What electrolyzer technology?
+                    elz_mode = conv.split('_')[2] # What operational mode?
+                    self.conversions_bg[conv] = paths.Electrolysis(elz_tech, elz_mode, self.time_scen)
+                
+            # PUT FLEXIBILITY MODE(?) IN DISTRIBUTION BASED ON CONVERSION (HOW?)
+            # Re-create distribution technologies (based on pathway or gas scenario)
+            self.distributions_bg = {}
+            # if 
+            for dist in self.distribution:
+                # Road distribution
+                if 'road' in dist:
+                    road_tech = dist.split('_')[1]
+                    self.distributions_bg[dist] = paths.Road(road_tech, self.gas_distribution, self.time_scen)            
+                # Gas grid distribution
+                if 'grid' in dist:
+                    grid_tech = dist.split('_')[1]
+                    self.distributions_bg[dist] = paths.Grid(grid_tech, self.gas_distribution, self.time_scen) 
+                
+            # Create end-uses (Gas infrastructure could be relevant to implement into end-uses, e.g. CH4- or H2-based processes. Or should we simply assume that both options exist regardless?)
+            self.end_uses_bg = {}
+            for use in self.end_use:
+                # Heavy-duty road transport (assuming gaseous H2)
+                if 'hdr' in use:
+                    self.end_uses_bg[use] = paths.Trucks(self.time_scen, self.gas_scen, self.electricity, cac_mode)
+                # Maritime transport
+                if 'shp' in use:
+                    self.end_uses_bg[use] = paths.Shipping(self.time_scen, self.gas_scen, cac_mode)
+                # Steel
+                if 'stl' in use:
+                    if 'ccs' in use:
+                        self.end_uses_bg[use] = paths.Steel(self.gas_scen, cac_mode, use_ccs='yes') 
+                    else:
+                        self.end_uses_bg[use] = paths.Steel(self.gas_scen, cac_mode, use_ccs='no')  
+                # Ammonia
+                if 'nh3' in use:
+                    if 'ccs' in use:
+                        self.end_uses_bg[use] = paths.Ammonia(self.time_scen, self.electricity, self.gas_scen, cac_mode, use_ccs='yes') 
+                    else:
+                        self.end_uses_bg[use] = paths.Ammonia(self.time_scen, self.electricity, self.gas_scen, cac_mode, use_ccs='no')   
+                # Methanol
+                if 'meoh' in use:
+                    if 'ccs' in use:
+                        self.end_uses_bg[use] = paths.Methanol(self.time_scen, self.electricity, self.dac, self.gas_scen, cac_mode, use_ccs='yes')
+                    else:
+                        self.end_uses_bg[use] = paths.Methanol(self.time_scen, self.electricity, self.dac, self.gas_scen, cac_mode, use_ccs='no')
+                # Industrial heating
+                # if 'ht' in use:
+                    # self.end_uses[use] = paths.Heating(self.time_scen, self.gas_scen, cac_mode)  
+                # Electricity generation
+                if 'pow' in use:
+                    if 'ccs' in use:
+                        self.end_uses_bg[use] = paths.Power(self.time_scen, self.gas_scen, cac_mode, use_ccs='yes')
+                    else:
+                        self.end_uses_bg[use] = paths.Power(self.time_scen, self.gas_scen, cac_mode, use_ccs='no')
+                # Combined heat and power generation
+                if 'chp' in use:
+                    if 'ccs' in use:
+                        self.end_uses_bg[use] = paths.CHP(self.time_scen, self.gas_scen, self.carbon, cac_mode, use_ccs='yes')
+                    else:
+                        self.end_uses_bg[use] = paths.CHP(self.time_scen, self.gas_scen, self.carbon, cac_mode, use_ccs='no')
+            
             # Re-create alternative low-carbon technologies
             alternatives_bg = {}
             # Electrolytic hydrogen (large-scale, on-site?)
@@ -1111,9 +1536,9 @@ class Scenario():
             
             # Re-calculate pathway cost and climate impact
             pathways_bg = {}
-            for conv_name, conv_cls in self.conversions.items():
-                for dist_name, dist_cls in self.distributions.items():
-                    for use_name, use_cls in self.end_uses.items():
+            for conv_name, conv_cls in self.conversions_bg.items():
+                for dist_name, dist_cls in self.distributions_bg.items():
+                    for use_name, use_cls in self.end_uses_bg.items():
                         # Skip infeasible pathway combinations
                         if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated
                             continue
@@ -1206,34 +1631,130 @@ class Scenario():
                     rows.append(row)
 
         self.bg_sens = pd.DataFrame(rows)
+        
+        # Restore original value
+        self.biogas.price = scen_bg_price # [€/MWh]
                 
 
-    def ems_sens(self, kpi, ems_min, ems_max):
+    def ems_sens(self, kpi, ems_min, ems_max, cac_mode):
         # Electricity emissions analysis
         # Save original value
         scen_el_ems = self.electricity.ems
         self.total_ems = {}
+        self.alt_ems = {}
         for em in range(ems_min, ems_max+1, 10):
             # Set parameter values    
             self.electricity.ems = em # [€/MWh]
+            
+            # Re-create conversion technologies
+            self.conversions_em = {}
+            for conv in self.conversion:
+                # Biogas upgrading
+                if 'upgr' in conv:
+                    upgr_tech = conv.split('_')[1] # What upgrading technology?
+                    upgr_mode = conv.split('_')[2] # What operational mode?
+                    self.conversions_em[conv] = paths.Upgrading(upgr_tech, upgr_mode, self.time_scen)
+                # Methanation
+                elif 'meth' in conv:
+                    meth_tech = conv.split('_')[1] # What methanation technology?
+                    meth_co2 = conv.split('_')[2] # What CO2 source?
+                    meth_elz = conv.split('_')[3] # What electrolyzer?
+                    meth_mode = conv.split('_')[4] # What operational mode?
+                    self.conversions_em[conv] = paths.Methanation(meth_tech, meth_co2, meth_elz, meth_mode, self.time_scen, self.dac)
+                # SMR
+                elif 'smr' in conv:
+                    smr_tech = conv.split('_')[1] # What SMR technology?
+                    smr_gas = conv.split('_')[2] # What concept (upgraded biogas or not)?
+                    smr_mode = conv.split('_')[3] # What operational mode?
+                    self.conversions_em[conv] = paths.Reforming(smr_tech, smr_gas, smr_mode, self.time_scen)
+                # Methane pyrolysis
+                elif 'mp' in conv:
+                    mp_tech = conv.split('_')[1] # What MP technology?
+                    mp_mode = conv.split('_')[2] # What operational mode?
+                    self.conversions_em[conv] = paths.Pyrolysis(mp_tech, mp_mode, self.time_scen)
+                # Electrolysis
+                elif 'elz' in conv and 'meth' not in conv:
+                    elz_tech = conv.split('_')[1] # What electrolyzer technology?
+                    elz_mode = conv.split('_')[2] # What operational mode?
+                    self.conversions_em[conv] = paths.Electrolysis(elz_tech, elz_mode, self.time_scen)
+                    
+                
+            # PUT FLEXIBILITY MODE(?) IN DISTRIBUTION BASED ON CONVERSION (HOW?)
+            # Create distribution technologies (based on pathway or gas scenario)
+            self.distributions_em = {}
+            # if 
+            for dist in self.distribution:
+                # Road distribution
+                if 'road' in dist:
+                    road_tech = dist.split('_')[1]
+                    self.distributions_em[dist] = paths.Road(road_tech, self.gas_distribution, self.time_scen)            
+                # Gas grid distribution
+                if 'grid' in dist:
+                    grid_tech = dist.split('_')[1]
+                    self.distributions_em[dist] = paths.Grid(grid_tech, self.gas_distribution, self.time_scen) 
+                
+                
+            # Create end-uses (Gas infrastructure could be relevant to implement into end-uses, e.g. CH4- or H2-based processes. Or should we simply assume that both options exist regardless?)
+            self.end_uses_em = {}
+            for use in self.end_use:
+                # Heavy-duty road transport (assuming gaseous H2)
+                if 'hdr' in use:
+                    self.end_uses_em[use] = paths.Trucks(self.time_scen, self.gas_scen, self.electricity, cac_mode)
+                # Maritime transport
+                if 'shp' in use:
+                    self.end_uses_em[use] = paths.Shipping(self.time_scen, self.gas_scen, cac_mode)
+                # Steel
+                if 'stl' in use:
+                    if 'ccs' in use:
+                        self.end_uses_em[use] = paths.Steel(self.gas_scen, cac_mode, use_ccs='yes') 
+                    else:
+                        self.end_uses_em[use] = paths.Steel(self.gas_scen, cac_mode, use_ccs='no')  
+                # Ammonia
+                if 'nh3' in use:
+                    if 'ccs' in use:
+                        self.end_uses_em[use] = paths.Ammonia(self.time_scen, self.electricity, self.gas_scen, cac_mode, use_ccs='yes') 
+                    else:
+                        self.end_uses_em[use] = paths.Ammonia(self.time_scen, self.electricity, self.gas_scen, cac_mode, use_ccs='no')   
+                # Methanol
+                if 'meoh' in use:
+                    if 'ccs' in use:
+                        self.end_uses_em[use] = paths.Methanol(self.time_scen, self.electricity, self.dac, self.gas_scen, cac_mode, use_ccs='yes')
+                    else:
+                        self.end_uses_em[use] = paths.Methanol(self.time_scen, self.electricity, self.dac, self.gas_scen, cac_mode, use_ccs='no')
+                # Industrial heating
+                # if 'ht' in use:
+                    # self.end_uses[use] = paths.Heating(self.time_scen, self.gas_scen, cac_mode)  
+                # Electricity generation
+                if 'pow' in use:
+                    if 'ccs' in use:
+                        self.end_uses_em[use] = paths.Power(self.time_scen, self.gas_scen, cac_mode, use_ccs='yes')
+                    else:
+                        self.end_uses_em[use] = paths.Power(self.time_scen, self.gas_scen, cac_mode, use_ccs='no')
+                # Combined heat and power generation
+                if 'chp' in use:
+                    if 'ccs' in use:
+                        self.end_uses_em[use] = paths.CHP(self.time_scen, self.gas_scen, self.carbon, cac_mode, use_ccs='yes')
+                    else:
+                        self.end_uses_em[use] = paths.CHP(self.time_scen, self.gas_scen, self.carbon, cac_mode, use_ccs='no')
+            
             # Re-create alternative low-carbon technologies
-            alternatives_bg = {}
+            alternatives_em = {}
             # Electrolytic hydrogen (large-scale, on-site?)
-            alternatives_bg['elz_h2'] = paths.Electrolysis(tech='pem', mode='alt', time=self.time_scen) # Create alternative class instance
-            alternatives_bg['elz_h2'].operation(self.electricity, self.biogas) # Simulate operation
-            alternatives_bg['elz_h2'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
-            alternatives_bg['elz_h2'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
+            alternatives_em['elz_h2'] = paths.Electrolysis(tech='pem', mode='alt', time=self.time_scen) # Create alternative class instance
+            alternatives_em['elz_h2'].operation(self.electricity, self.biogas) # Simulate operation
+            alternatives_em['elz_h2'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
+            alternatives_em['elz_h2'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
             # E-methane based on electrolytic hydrogen, catalytic methanation and direct air capture
-            alternatives_bg['e-ch4'] = paths.Methanation(tech='cat', co2='dac', elz='pem', mode='alt', time=self.time_scen, dac=self.dac)                        
-            alternatives_bg['e-ch4'].operation(self.electricity, self.biogas) # Simulate operation
-            alternatives_bg['e-ch4'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
-            alternatives_bg['e-ch4'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
+            alternatives_em['e-ch4'] = paths.Methanation(tech='cat', co2='dac', elz='pem', mode='alt', time=self.time_scen, dac=self.dac)                        
+            alternatives_em['e-ch4'].operation(self.electricity, self.biogas) # Simulate operation
+            alternatives_em['e-ch4'].economics(self.lifetime, self.discount, self.carbon) # Calculate conversion cost
+            alternatives_em['e-ch4'].emissions(self.electricity.ems, self.carbon) # Calculate conversion climate impact
             
             # Re-calculate pathway cost and climate impact
             pathways_ems = {}
-            for conv_name, conv_cls in self.conversions.items():
-                for dist_name, dist_cls in self.distributions.items():
-                    for use_name, use_cls in self.end_uses.items():
+            for conv_name, conv_cls in self.conversions_em.items():
+                for dist_name, dist_cls in self.distributions_em.items():
+                    for use_name, use_cls in self.end_uses_em.items():
                         # Skip infeasible pathway combinations
                         if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated
                             continue
@@ -1276,7 +1797,7 @@ class Scenario():
                         total_npc = pw_use.tot_npc
                         total_nci_life = deli_nci_life
                         total_bcmp_prod = deli_bcmp_prod
-                        pw_use.competitiveness(alternatives_bg)
+                        pw_use.competitiveness(alternatives_em)
                         # Store pathway data
                         pathway = f"{conv_name}__{dist_name}__{use_name}"
                         pathways_ems[pathway] = {
@@ -1307,10 +1828,13 @@ class Scenario():
                         # Store KPI based on end-use and biogas price
                         if use_name not in self.total_ems:
                             self.total_ems[use_name] = {}   # Prepare a sub-sub-dictionary for end-use
+                            self.alt_ems[use_name] = {}   # Prepare a sub-sub-dictionary for end-use
                         key = f'EM: {em}'
                         if key not in self.total_ems[use_name]:
-                            self.total_ems[use_name][key] = {}   # Prepare a sub-dictionary for biogas price
+                            self.total_ems[use_name][key] = {}   # Prepare a sub-dictionary for electricity emissions
+                            self.alt_ems[use_name][key] = {}   # Prepare a sub-dictionary for electricity emissions
                         self.total_ems[use_name][key][conv_name] = (pathways_ems[pathway][kpi])
+                        self.alt_ems[use_name][key][conv_name] = (pw_use.alt_tot_co2_avoided_el, pw_use.alt_tot_co2_avoided_elz, pw_use.alt_tot_co2_avoided_meth)
             
        # Convert dictionary to dataframe for simpler plotting         
         rows = []
@@ -1321,11 +1845,28 @@ class Scenario():
             for em_factor, conversion in em_key.items():
                 
                 for tech, kpis in conversion.items():
-                    row = {'Scenario': self.name, 'End-use': use_key, 'Electricity emissions': em_factor, 'Conversion': tech, f'{kpi}': kpis[0]}
+                    row = {'Scenario': self.name, 'End-use': use_key, 'Electricity emissions': em_factor, 'Conversion': tech, f'{kpi}': kpis}
                 # row.update(metrics)  # add KPI columns
                     rows.append(row)
 
         self.em_sens = pd.DataFrame(rows)
+        
+        rows_alt = []
+        for use_key, em_key in self.alt_ems.items():
+            # Extract biogas price from key string
+            use = use_key
+            # bg = map(int, bg_key.replace("EP:", ""))
+            for em_factor, conversion in em_key.items():
+                
+                for tech, kpis in conversion.items():
+                    row_alt = {'Scenario': self.name, 'End-use': use_key, 'Electricity emissions': em_factor, 'Conversion': tech, f'El {kpis}': kpis[0], f'Elz {kpis}': kpis[1], f'Meth {kpis}': kpis[2]}
+                # row.update(metrics)  # add KPI columns
+                    rows_alt.append(row_alt)
+                    
+        self.em_sens_alt = pd.DataFrame(rows_alt)
+        
+        # Restore original value
+        self.electricity.ems = scen_el_ems
 
 
 

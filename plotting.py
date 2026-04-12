@@ -2152,14 +2152,15 @@ def ems_sensitivity_avoided(data, scenario, use, alts, split):
 
         # Find y axis limits
         # data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label]
-        y_min = math.floor((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].min()+1)/100) * 100  # adjust as needed
-        y_max = math.ceil((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].max()+1)/100) * 100  # adjust as needed
-        # Get alt CAC values
-        alt_data = alts.loc[alts['Scenario'].isin([scenario])]
+        y_min = math.floor((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].min())/1e5) * 1e5  # adjust as needed
+        y_max = math.ceil((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].max())/1e5) * 1e5 # adjust as needed
+        # Get alt ems values
+        # alt_data = alts.loc[alts['Scenario'].isin([scenario])]
         # Create plot
         fig, (ax1, ax2) = plt.subplots(1,2, sharey=True)
         axes = {'Methane': ax1, 'Hydrogen': ax2}
         for label, ax, tech_data in zip(['Methane', 'Hydrogen'], [ax1, ax2], [ch4_conv, h2_conv]):
+            # x = 0 # counter
             for c in tech_data:
                 # Determine conversion type
                 conv_tech = c.split('_')[0]
@@ -2175,16 +2176,30 @@ def ems_sensitivity_avoided(data, scenario, use, alts, split):
                 kpi_value = list(conv_data[f'{kpi_label}'])
                 # Plot line
                 ax.plot(el_ems, kpi_value, color=tech_colors[conv_tech], label=conv_tech)
+                # Alternatives
+                # if x == 0:
+                #     # Extract data from dataframes
+                #     conv_data = alt_data.loc[alt_data['Scenario'].isin([scenario]) & alt_data['End-use'].isin([use]) & alt_data['Conversion'].isin([c])]
+                #     el_ems = list(conv_data['Electricity emissions'])
+                #     el_ems = [int(re.findall(r'\d+', s)[-1]) for s in el_ems if re.findall(r'\d+', s)]
+                #     kpi_value_elz = list(conv_data[f'Elz {kpi_label}'])
+                #     kpi_value_meth = list(conv_data[f'Meth {kpi_label}'])
+                #     # Plot line
+                #     ax.plot(el_ems, kpi_value_elz, color='mediumpurple', label='e-H2')
+                #     ax.plot(el_ems, kpi_value_meth, color='orange', label='e-CH4')
+                # x += 1
             
             # if alt_data['EL'].iloc[0] != None:
             #     plt.axhline(alt_data['EL'].iloc[0], color='gold', label='el')
-            if label == 'Hydrogen':
-                ax.axhline(alt_data['e-H2'].iloc[0], color='mediumpurple', label='e-H2')
-            elif label == 'Methane':
-                ax.axhline(alt_data['e-CH4'].iloc[0], color='orange', label='e-CH4')
-            ax.set_ylabel(f'{kpi_label}')
+            # if label == 'Hydrogen':
+            #     ax.axhline(alt_data['e-H2'].iloc[0], color='mediumpurple', label='e-H2')
+            # elif label == 'Methane':
+            #     ax.axhline(alt_data['e-CH4'].iloc[0], color='orange', label='e-CH4')
+            ax.set_ylabel(f'{kpi_label} [tCO2eq/MWh]')
             ax.set_xlabel('Electricity emissions [kgCO2eq/MWh]')
             ax.set_xlim(min(el_ems),max(el_ems))
+            y_min = -1e5
+            y_max = 1e5
             ax.set_ylim(y_min,y_max)
             ax.legend()
             ax.grid(True)
@@ -2197,7 +2212,7 @@ def ems_sensitivity_avoided(data, scenario, use, alts, split):
         y_min = math.floor((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].min()+1)/100) * 100  # adjust as needed
         y_max = math.ceil((data.loc[data['Scenario'].isin([scenario]) & data['End-use'].isin([use])][kpi_label].max()+1)/100) * 100  # adjust as needed
         # Get alt CAC values
-        alt_data = alts.loc[alts['Scenario'].isin([scenario])]
+        # alt_data = alts.loc[alts['Scenario'].isin([scenario])]
         # Create plot
         fig, ax = plt.subplots()
         for c in data['Conversion'].unique():
@@ -2219,16 +2234,89 @@ def ems_sensitivity_avoided(data, scenario, use, alts, split):
             
         # if alt_data['EL'].iloc[0] != None:
         #     plt.axhline(alt_data['EL'].iloc[0], color='gold', label='el')
-        plt.axhline(alt_data['e-H2'].iloc[0], color='mediumpurple', label='e-H2')
-        plt.axhline(alt_data['e-CH4'].iloc[0], color='orange', label='e-CH4')
-        ax.set_ylabel(f'{kpi_label}')
+        # plt.axhline(alt_data['e-H2'].iloc[0], color='mediumpurple', label='e-H2')
+        # plt.axhline(alt_data['e-CH4'].iloc[0], color='orange', label='e-CH4')
+        ax.set_ylabel(f'{kpi_label} [tCO2eq/MWh]')
         ax.set_xlabel('Electricity emissions [kgCO2eq/MWh]')
-        ax.set_xlim(min(el_ems),max(el_ems))
+        # ax.set_xlim(min(el_ems),max(el_ems))
+        ax.set_xlim(0,1000)
+        y_min = -1e5
+        y_max = 1e5
         ax.set_ylim(y_min,y_max)
         plt.legend()
         plt.grid(True)
         plt.tight_layout()
         plt.show()
+        
+        
+def ems_sensitivity_avoided_sub(data, scenario, uses):
+
+    kpi_label = data.columns[-1]
+
+    tech_colors = {
+        'upgr': 'seagreen',
+        'meth': 'springgreen',
+        'smr': 'teal',
+        'e-smr': 'lightseagreen',
+        'mp': 'aquamarine'
+    }
+
+    # Create subplots (1 row, N columns)
+    fig, axes = plt.subplots(1, len(uses), sharey=True, figsize=(5*len(uses), 4))
+
+    # Ensure axes is iterable
+    if len(uses) == 1:
+        axes = [axes]
+
+    for ax, use in zip(axes, uses):
+
+        # Filter once per subplot
+        subset = data.loc[
+            (data['Scenario'] == scenario) &
+            (data['End-use'] == use)
+        ]
+
+        for c in subset['Conversion'].unique():
+
+            # Determine conversion type
+            conv_tech = c.split('_')[0]
+            if conv_tech == 'smr' and c.split('_')[1] == 'el':
+                conv_tech = 'e-smr'
+
+            conv_op = c.split('_')[-1]
+            if conv_op in ['flex', 'h2flex']:
+                continue
+
+            conv_data = subset[subset['Conversion'] == c]
+
+            # Extract x and y
+            el_ems = [
+                int(re.findall(r'\d+', s)[-1])
+                for s in conv_data['Electricity emissions']
+                if re.findall(r'\d+', s)
+            ]
+
+            kpi_value = list(conv_data[kpi_label])
+
+            # Plot
+            ax.plot(el_ems, kpi_value, color=tech_colors[conv_tech], label=conv_tech)
+
+        ax.set_title(use)
+        ax.set_xlim(0, 1000)
+        ax.set_ylim(-1e5, 1e5)
+        ax.grid(True)
+
+    # Common labels
+    fig.supxlabel('Electricity emissions [kgCO2eq/MWh]')
+    fig.supylabel(f'{kpi_label} [tCO2eq/MWh]')
+
+    # Common legend
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc='upper center', ncol=5)
+
+    # Adjust layout to fit legend
+    plt.tight_layout(rect=[0, 0, 1, 0.9])
+    plt.show()
 
 
 def pareto_plot_hybrid(scenario_data, cost_data, ems_data, uses, ep_cv_cases):
