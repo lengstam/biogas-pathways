@@ -13,6 +13,7 @@ import pathways as paths
 import kpis as kpi
 import copy
 import pandas as pd
+import numpy as np
 
 
 class Biogas():
@@ -112,6 +113,7 @@ class Carbon():
                 self.co2_cdr_cost = 160 # [€/tCO2]
                 self.co2_cdr_cost_use = 150 # [€/tCO2]
                 self.co2_ems = 0.055 # [tCO2/tCO2eq]
+                self.co2_ems_use = 0.055 # [tCO2/tCO2eq]
                 # Solid
                 self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
                 self.mpc_chain_leakage = 0.1 # Assuming soil storage
@@ -124,6 +126,7 @@ class Carbon():
                 self.co2_cdr_cost = 100 # [€/tCO2]
                 self.co2_cdr_cost_use = 80 # [€/tCO2]
                 self.co2_ems = 0.045 # [tCO2/tCO2eq]
+                self.co2_ems_use = 0.045 # [tCO2/tCO2eq]
                 # Solid
                 self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
                 self.mpc_chain_leakage = 0.1 # Assuming soil storage
@@ -137,6 +140,7 @@ class Carbon():
                 self.co2_cdr_cost = 160 # [€/tCO2]
                 self.co2_cdr_cost_use = 150 # [€/tCO2]
                 self.co2_ems = 0.055 # [tCO2/tCO2eq]
+                self.co2_ems_use = 0.055 # [tCO2/tCO2eq]
                 # Solid
                 self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
                 self.mpc_chain_leakage = 0.1 # Assuming soil storage
@@ -149,6 +153,7 @@ class Carbon():
                 self.co2_cdr_cost = 100 # [€/tCO2]
                 self.co2_cdr_cost_use = 80 # [€/tCO2]
                 self.co2_ems = 0.045 # [tCO2/tCO2eq]
+                self.co2_ems_use = 0.045 # [tCO2/tCO2eq]
                 # Solid
                 self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
                 self.mpc_chain_leakage = 0.1 # Assuming soil storage
@@ -593,7 +598,7 @@ class Scenario():
                     total_npc = pw_use.tot_npc
                     total_nci_life = deli_nci_life
                     total_bcmp_prod = deli_bcmp_prod
-                    total_pw_eff, conv_pw_eff, dist_pw_eff = kpi.pw_eff(bg_in=self.biogas.bg_ch4_yr*13.9, g_ot=pw_conv.gas_yr_en, c_el=pw_conv.el_cons_yr, c_ht=pw_conv.ht_cons_yr, d_el=pw_dist.el_cons_yr, d_fl=pw_dist.fuel_cons_yr, u_el=pw_use.el_yr)
+                    e_pw, e_bd, __, __, __ = kpi.pw_eff(bg_in=self.biogas.bg_ch4_yr*13.9, g_ot=pw_conv.gas_yr_en, c_el=pw_conv.el_cons_yr, c_ht=pw_conv.ht_cons_yr, d_el=pw_dist.el_cons_yr, d_fl=pw_dist.fuel_cons_yr, u_el=pw_use.el_yr, service=pw_use.service, use=use_name)
                     pw_use.competitiveness(self.alternatives)
                     # Store pathway data
                     pathway = f"{conv_name}__{dist_name}__{use_name}"
@@ -604,9 +609,13 @@ class Scenario():
                         'NPC total': pw_use.pw_npc,
                         'NPC ref': pw_use.pw_ref_npc,
                         'NPC diff': pw_use.pw_npc - pw_use.pw_ref_npc,
-                        'NPC breakdown': pw_use.pw_npc_breakdown,
+                        'NPC breakdown % (low)': np.round((np.array([pw_conv.prod_npc_bg, pw_conv.prod_npc_tech, pw_dist.dist_npc-pw_dist.dist_npc_el, pw_use.pw_use_capex, pw_conv.prod_npc_cdr+pw_use.pw_tot_cdr_cost, pw_conv.prod_npc_el+pw_dist.dist_npc_el+pw_use.pw_tot_el_cost, pw_conv.prod_npc_bp, pw_use.pw_tot_co2_cost, pw_conv.prod_npc_co2-pw_use.pw_tot_co2_income]) / (pw_conv.prod_npc_bg+pw_conv.prod_npc_tech+pw_dist.dist_npc+pw_use.pw_use_capex+pw_conv.prod_npc_cdr+pw_use.pw_tot_cdr_cost+pw_conv.prod_npc_el+pw_use.pw_tot_el_cost) * 100), 2), #[Biogas, conversion tech, distribution (non-el), use CAPEX, CDR, el, O2, CO2 purchase] #pw_use.pw_npc_breakdown,
+                        'NPC breakdown % (high)': np.round((np.array([pw_conv.prod_npc_bg, pw_conv.prod_npc_tech, pw_dist.dist_npc-pw_dist.dist_npc_el, pw_use.pw_use_capex, pw_conv.prod_npc_cdr+pw_use.pw_tot_cdr_cost, (pw_conv.prod_npc_el+pw_dist.dist_npc_el+pw_use.pw_tot_el_cost)*2, pw_conv.prod_npc_bp, pw_use.pw_tot_co2_cost, (pw_conv.prod_npc_co2-pw_use.pw_tot_co2_income)*2]) / (pw_conv.prod_npc_bg+pw_conv.prod_npc_tech+pw_dist.dist_npc-pw_dist.dist_npc_el+pw_use.pw_use_capex+pw_conv.prod_npc_cdr+pw_use.pw_tot_cdr_cost+((pw_conv.prod_npc_el+pw_dist.dist_npc_el+pw_use.pw_tot_el_cost)*2)) * 100), 2), #[Biogas, conversion tech, distribution (non-el), use CAPEX, CDR, el, O2, CO2 purchase] #pw_use.pw_npc_breakdown,
+                        'NPC breakdown MWh (low)': np.round((np.array([pw_conv.prod_npc_bg, pw_conv.prod_npc_tech, pw_dist.dist_npc-pw_dist.dist_npc_el, pw_use.pw_use_capex, pw_conv.prod_npc_cdr+pw_use.pw_tot_cdr_cost, pw_conv.prod_npc_el+pw_dist.dist_npc_el+pw_use.pw_tot_el_cost, pw_conv.prod_npc_bp, pw_use.pw_tot_co2_cost, pw_conv.prod_npc_co2-pw_use.pw_tot_co2_income]) * pw_conv.bg_energy_factor), 2), #[Biogas, conversion tech, distribution (non-el), use CAPEX, CDR, el, O2, CO2 purchase] #pw_use.pw_npc_breakdown,
+                        'NPC breakdown MWh (high)': np.round((np.array([pw_conv.prod_npc_bg, pw_conv.prod_npc_tech, pw_dist.dist_npc-pw_dist.dist_npc_el, pw_use.pw_use_capex, pw_conv.prod_npc_cdr+pw_use.pw_tot_cdr_cost, (pw_conv.prod_npc_el+pw_dist.dist_npc_el+pw_use.pw_tot_el_cost)*2, pw_conv.prod_npc_bp, pw_use.pw_tot_co2_cost, (pw_conv.prod_npc_co2-pw_use.pw_tot_co2_income)*2]) * pw_conv.bg_energy_factor), 2), #[Biogas, conversion tech, distribution (non-el), use CAPEX, CDR, el, O2, CO2 purchase] #pw_use.pw_npc_breakdown,
                         'NPC ref breakdown': pw_use.pw_ref_npc_breakdown,
-                        'PW efficiency': total_pw_eff,
+                        'Energy per service': e_pw,
+                        'Energy breakdown': e_bd,
                         'NCI': total_nci,
                         'NCI life': total_nci_life,
                         'CO2eq stored': pw_conv.co2eq_stored / 1000,

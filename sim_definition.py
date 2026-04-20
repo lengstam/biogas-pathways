@@ -25,11 +25,10 @@ How to use:
 """
 To do:
     - Methanation only reducing emissions a little in methanol production, error with CCU?
-        - I don't think emissions from fossil methanol use is considered?
+        - I don't think emissions from fossil methanol use is considered? (STILL NOT SURE ABOUT THIS FULLY)
         - Fixed above for cost, but need to calculate emission difference using same method as cost I think!
-        - SOMETHING IS OFF WITH EMISSIONS CONSIDERING ELECTRICITY HAS VERY LITTLE IMPACT IN SENSITIVITY NOW, AND VALUES SMALLER THAN BEFORE!
     - Efficiency should be defined per unit service somehow
-        - Check efficiency calculation units!
+        - Define fuel consumption for heating and use that for energy/exergy calculations (and costs/emissions)
         - Determine road distribution fuel consumption for efficiency calculations!
     
 Comments:
@@ -223,11 +222,17 @@ scen_plot = ['Scenario 1','Scenario 2','Scenario 3','Scenario 4'] # Define speci
 # pw_plot = ['mp_pla_base','grid_ext','hdr'] # Define pathway [conversion, distribution, end-use]
 # plot.lcoe_breakdown_single(scenarios, scen_plot, pw_plot)
 
-# Make a bar chart for NPC breakdown. Separate based on scenarios and end-use. Include reference as a line?
-    # Emissions/efficiency/LCCA on right axis?
-for scen in scen_plot:
+# Breakdown plots
+for scen in scen_plot: # Bar chart for NPC breakdown. Separated based on scenarios and end-use. Included reference as a line
     name = 'S'+scen.split(' ')[1]
-    plot.npc_breakdown(data=scenarios[name], uses=end_uses)
+    # plot.npc_breakdown(data=scenarios[name], uses=end_uses)
+for scen in scen_plot: # Bar chart for energy breakdown. Separated based on scenarios and end-use
+    name = 'S'+scen.split(' ')[1]
+    # plot.energy_breakdown(data=scenarios[name], uses=end_uses) 
+for scen in scen_plot: # Bar chart for emissions breakdown. Separated based on scenarios and end-use. Included reference as a line
+    name = 'S'+scen.split(' ')[1]
+    # plot.ems_breakdown(data=scenarios[name], uses=end_uses) 
+     
 
 # Plot scenario matrix for selected end-use
 # plot.scenario_matrix_techs(results_lcca, 'hdr', '')
@@ -313,7 +318,7 @@ ep_cv_cases = [(50,100),(100, 100),(50, 200),(100, 200)] # [Low E, Low C], [High
 for scen in sens_scens:
     if sens_on == 'no' or sens_on == 'No':
         continue
-    plot.pareto_plot_hybrid(scenario_data=ep_cv_breakeven[scen], cost_data=ep_cv_breakeven_npc[scen], ems_data=ep_cv_breakeven_co2[scen], uses=sens_use, ep_cv_cases=ep_cv_cases)
+    plot.pareto_plot_hybrid(scenario_data=ep_cv_breakeven[scen], cost_data=ep_cv_breakeven_npc[scen], ems_data=ep_cv_breakeven_co2[scen], uses=sens_use, ep_cv_cases=ep_cv_cases, bg_energy_factor=scenarios['S1'].pathways['upgr_as_base__grid_ext__hdr']['Conversion'].bg_energy_factor)
 # Biogas cost (line chart showing CAC for different conversions and fix line for alternative CAC?)
 # plot.bg_sensitivity_cca(data=bg_sens, scenario=sens_scens[0], use=sens_use, alts=alt_cacs)
 for scen in sens_scens:

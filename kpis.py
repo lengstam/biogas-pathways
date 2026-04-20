@@ -117,7 +117,7 @@ def npc(capex, opex, income, disc_cost, disc_years, lt, dr):
     return npc
 
 
-def pw_eff(bg_in, g_ot, c_el, c_ht, d_el, d_fl, u_el):
+def pw_eff(bg_in, g_ot, c_el, c_ht, d_el, d_fl, u_el, service, use):
     """
     Calculates total pathway energy efficiency from conversion to end-use fuel supply.
     
@@ -130,7 +130,22 @@ def pw_eff(bg_in, g_ot, c_el, c_ht, d_el, d_fl, u_el):
     conv_eff = 100 * g_ot / (bg_in + c_el + c_ht)
     dist_eff = 100 * g_ot / (bg_in + c_el + c_ht + d_el + d_fl)
     
-    return tot_eff, conv_eff, dist_eff
+    # Change use unit
+    if use == 'nh3' or use == 'nh3_ccs' or use == 'meoh' or use == 'meoh_ccs':
+        service = service * 1000 # From tons to kgs
+    
+    # Energy per service
+    e_pw = (bg_in + c_el + c_ht + d_el + d_fl + u_el) / service
+    # Exergy per service?
+    # ex_el = 1 # Exergy factor for electricity
+    # ex_bg = 1.05 # Exergy factor for biogas
+    # ex_dl = 1.05 # Exergy factor for diesel
+    # ex_ht = 1.05 # Exergy factor for upgrading heat (assumed from wood chips with boiler efficiency of 90 % [not implemented yet])
+    
+    # Energy breakdown
+    e_bd = [bg_in, c_el, c_ht, d_el, d_fl, u_el, service]
+    
+    return e_pw, e_bd, tot_eff, conv_eff, dist_eff
     
     
     
