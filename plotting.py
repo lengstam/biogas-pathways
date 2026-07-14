@@ -1403,8 +1403,8 @@ def ep_cv_breakeven_grid_tot(scenario_data, uses, kpi_label):
         frameon=False,
         )    
 
-    fig.supxlabel("Electricity price [€/MWh]", fontsize=11, y=0.15)
-    fig.supylabel("Carbon value [€/tCO₂eq]", fontsize=11)
+    fig.supxlabel("Electricity price [€/MWh]", fontsize=10, y=0)
+    fig.supylabel("Carbon value [€/tCO₂eq]", fontsize=10)
     
     fig.subplots_adjust(
         top=0.88,    # move legend closer
@@ -1456,7 +1456,7 @@ def ep_cv_breakeven_grid_ax(ax, scenario_data, use, kpi_label):
     im = ax.pcolormesh(EP, CV, Z_int, cmap=cmap, shading='auto')
     # ax.set_xlabel("Electricity price [€/MWh]")
     # ax.set_ylabel("Carbon value [€/tCO₂eq]")
-    ax.set_title(f"End-use: {use}")
+    ax.set_title(f"{use}", fontsize=10)
     
     ax.set_xticks([0,100,200])
     # ax.set_xlim(0, 200)
@@ -2249,10 +2249,10 @@ def ems_sensitivity_avoided(data, scenario, use, alts, split):
         plt.show()
         
         
-def ems_sensitivity_avoided_sub(data, scenario, uses):
+def ems_sensitivity_avoided_sub(data, scenario, uses, bg_factor):
 
     kpi_label = data.columns[-1]
-
+    
     tech_colors = {
         'upgr': 'seagreen',
         'meth': 'springgreen',
@@ -2296,19 +2296,20 @@ def ems_sensitivity_avoided_sub(data, scenario, uses):
                 if re.findall(r'\d+', s)
             ]
 
-            kpi_value = list(conv_data[kpi_label])
+            kpi_value = list(conv_data[kpi_label] * bg_factor * 1000)
 
             # Plot
-            ax.plot(el_ems, kpi_value, color=tech_colors[conv_tech], label=conv_tech)
+            ax.axhline(y=0, color='darkgray', lw=0.9, zorder=1)
+            ax.plot(el_ems, kpi_value, color=tech_colors[conv_tech], label=conv_tech, zorder=5)
 
         ax.set_title(use)
         ax.set_xlim(0, 1000)
-        ax.set_ylim(-2.5e6, 2.5e6)
+        ax.set_ylim(-3000, 2000)
         ax.grid(True)
 
     # Common labels
-    fig.supxlabel('Electricity emissions [kgCO2eq/MWh]')
-    fig.supylabel(f'{kpi_label} [tCO2eq/MWh]')
+    fig.supxlabel('Electricity emissions [kgCO2eq/MWh el]')
+    fig.supylabel(f'{kpi_label} [kgCO2eq/MWh biogas]')
 
     # Common legend
     handles, labels = axes[0].get_legend_handles_labels()
@@ -2361,9 +2362,9 @@ def pareto_plot_hybrid(scenario_data, cost_data, ems_data, uses, ep_cv_cases, bg
         axes = [axes]
 
     ep_cv_styles = {
-    ep_cv_cases[0]: {'linestyle': ':', 'alpha': 0.4, 'color': 'lightgray'},
-    ep_cv_cases[1]: {'linestyle': '-.', 'alpha': 0.5, 'color': 'lightblue'},
-    ep_cv_cases[2]: {'linestyle': '--', 'alpha': 0.6, 'color': 'lightgreen'},
+    ep_cv_cases[0]: {'linestyle': ':', 'alpha': 0.7, 'color': 'lightgray'},
+    ep_cv_cases[1]: {'linestyle': '-.', 'alpha': 0.7, 'color': 'lightblue'},
+    ep_cv_cases[2]: {'linestyle': '--', 'alpha': 0.7, 'color': 'lightgreen'},
     ep_cv_cases[3]: {'linestyle': '-', 'alpha': 0.7, 'color': 'khaki'},
     }
     ep_cv_colors = {
@@ -2437,7 +2438,7 @@ def pareto_plot_hybrid(scenario_data, cost_data, ems_data, uses, ep_cv_cases, bg
 
             # Create a closed polygon
             poly = Polygon(points_sorted, closed=True,
-                           facecolor=ep_cv_colors[(ep, cv)], alpha=0.2)
+                           facecolor=ep_cv_colors[(ep, cv)], alpha=0.4)
             ax.add_patch(poly)
             
             # Plot all points (faint)
@@ -2475,10 +2476,25 @@ def pareto_plot_hybrid(scenario_data, cost_data, ems_data, uses, ep_cv_cases, bg
             max_ems.append(max(emissions))
             
         # Axis limits
-        x_min = math.floor(min(min_cost)/1e1)*1e1
-        x_max = math.ceil(max(max_cost)/1e1)*1e1
-        y_min = math.floor(min(min_ems)/1e-1)*1e-1
-        y_max = math.ceil(max(max_ems)/1e-1)*1e-1
+        x_min = math.floor(min(min_cost)/5e1)*5e1
+        x_max = math.ceil(max(max_cost)/5e1)*5e1
+        y_min = math.floor(min(min_ems)/5e-1)*5e-1
+        y_max = math.ceil(max(max_ems)/5e-1)*5e-1
+        if use == 'hdr':
+            x_min = -150
+            x_max = 300
+            y_min = 0.6
+            y_max = 1.8
+        elif use == 'nh3_ccs':
+            x_min = -50
+            x_max = 150
+            y_min = 0.55
+            y_max = 0.75
+        elif use == 'meoh_ccs':
+            x_min = -50
+            x_max = 200
+            y_min = 0.5
+            y_max = 1.2
         ax.set_xlim(x_min, x_max)
         ax.set_ylim(y_min, y_max)
         # ax.set_xlim(-100000000,300000000)
@@ -2553,8 +2569,145 @@ def pareto_plot_hybrid(scenario_data, cost_data, ems_data, uses, ep_cv_cases, bg
         ax.set_title(use)
     plt.show()
     
-    
+
 def npc_breakdown(data, uses):
+    """
+    """
+    def get_conv(pw): # function for extracting pw
+        base = pw.split("__")[0]
+        parts = base.split("_")
+        if parts[0] == "smr" and len(parts) > 1 and parts[1] == "el":
+            return "e-smr"
+        elif parts[0] == "smr":
+            return "smr"
+        else:
+            return parts[0]
+    
+    # Define figure
+    n = len(uses)
+    m = 1
+    
+    if n > 4:
+        m = 2
+        n = int(n / 2)
+    fig, axes = plt.subplots(m, n)#, sharex=True, sharey=True)
+    axes = np.array(axes).flatten()
+    # Ensure axes iterable
+    if n == 1:
+        axes = [axes]
+    plt.grid(True,zorder=1, axis='y')
+    
+    pos_colors = ['seagreen','mediumseagreen','springgreen','gold','darkgray','lightgray','teal']#,'lightseagreen','mediumturquoise']
+    pos_hatch = ['','','','','','','']
+    pos_edge = ['seagreen','mediumseagreen','springgreen','gold','darkgray','lightgray','teal']
+    neg_colors = ['darkgray','lightgray']#, 'lightgray','k']
+    neg_hatch = ['//','//']#,'','']
+    neg_edge = ['gray','gray']#, 'lightgray','k']
+    
+    width = 0.5
+    x_labels = []
+    x_positions = []
+    min_lim = 0
+    max_lim = 0
+    z = 0 # ax counter
+    for ax, use in zip(axes, uses):
+        y = 0 # PW counter
+        for pw in data.pathways:
+            if pw.split("__")[2] != use: # Only keep pathways with the chosen utilisation sector
+                continue
+            x_labels.append(get_conv(pw))
+            
+            # Create PW and REF groups
+            group_spacing = 0.6   # distance between pathway groups
+            # bar_offset = 0.4      # distance between pathway and reference bar
+            width = 0.3
+            x_base = y * group_spacing
+            # x_pw = x_base - bar_offset
+            # x_ref = x_base + bar_offset
+            
+            x_positions.append(x_base)
+            
+            npc_data = {
+                'Biogas': (data.pathways[pw]['Conversion'].prod_npc_bg) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                'Conversion technology': (data.pathways[pw]['Conversion'].prod_npc_tech) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                'Distribution': (data.pathways[pw]['Distribution'].dist_npc - data.pathways[pw]['Distribution'].dist_npc_el) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                'Electricity': (data.pathways[pw]['Conversion'].prod_npc_el + data.pathways[pw]['Distribution'].dist_npc_el + data.pathways[pw]['End-use'].pw_tot_el_cost) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                'CDR cost': (data.pathways[pw]['Conversion'].prod_npc_cdr + data.pathways[pw]['End-use'].pw_tot_cdr_cost) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                'CO2 cost': (data.pathways[pw]['End-use'].pw_tot_co2_cost) * data.pathways[pw]['Conversion'].bg_energy_factor, #   
+                'End-use technology': (data.pathways[pw]['End-use'].pw_use_capex) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                }
+            ref_data = data.pathways[pw]['End-use'].ref_npc * data.pathways[pw]['Conversion'].bg_energy_factor
+            bottom_pos = np.zeros(1)
+            
+            i = 0 # counter
+            for boolean, npc_dat in npc_data.items():
+                p = ax.bar(x_base, npc_dat, width, label=boolean if x_base == 0 else None, bottom=bottom_pos, color=pos_colors[i], hatch=pos_hatch[i], edgecolor=pos_edge[i], zorder=2)
+                bottom_pos += npc_dat
+                i += 1
+            if sum(npc_data.values()) > max_lim:
+                max_lim = math.ceil(sum(npc_data.values())/100) * 100
+                
+            negative_data = {
+                # 'By-products': (data.pathways[pw]['Conversion'].prod_npc_bp) * data.pathways[pw]['Conversion'].bg_energy_factor,
+                # 'Carbon balance': (data.pathways[pw]['Conversion'].prod_npc_co2 + data.pathways[pw]['End-use'].pw_tot_co2_cost - data.pathways[pw]['End-use'].pw_tot_co2_income) * data.pathways[pw]['Conversion'].bg_energy_factor, #   
+                'CDR credits': (data.pathways[pw]['Conversion'].prod_npc_co2 - data.pathways[pw]['End-use'].pw_tot_co2_income) * data.pathways[pw]['Conversion'].bg_energy_factor, #   
+                # 'Carbon balance (inc)': (-data.pathways[pw]['End-use'].pw_tot_co2_income) * data.pathways[pw]['Conversion'].bg_energy_factor, #
+                'Avoided fossil': -data.pathways[pw]['NPC ref'] * data.pathways[pw]['Conversion'].bg_energy_factor,
+                }
+            
+            i = 0 # counter
+            bottom_neg = np.zeros(1)
+            for boolean, neg_data in negative_data.items():
+                p = ax.bar(x_base, neg_data, width, label=boolean if x_base == 0 else None, bottom=bottom_neg, color=neg_colors[i], hatch=neg_hatch[i], edgecolor=neg_edge[i], zorder=2)
+                bottom_neg += neg_data
+                i += 1
+            if sum(negative_data.values()) < min_lim:
+                min_lim = math.floor(sum(negative_data.values())/100) * 100
+
+            # Plot total values as markers
+            total_values = np.array([(data.pathways[pw]['NPC total'] - data.pathways[pw]['NPC ref']) * data.pathways[pw]['Conversion'].bg_energy_factor])
+            # total_values = np.array([(data.pathways[pw]['NPC total'] + (data.pathways[pw]['Conversion'].prod_npc_co2 + data.pathways[pw]['End-use'].pw_tot_co2_cost - data.pathways[pw]['End-use'].pw_tot_co2_income)) * data.pathways[pw]['Conversion'].bg_energy_factor])
+            # ax.plot(x_pw, total_values, ls='', marker='o', color='k', zorder=2)
+            ax.plot(x_base, total_values, ls='', marker='o', color='k', zorder=2)
+            
+            # Plot reference cost
+            # ref_data = {
+            #     'Low': np.array([data.pathways[pw]['NPC ref'] * data.pathways[pw]['Conversion'].bg_energy_factor]),
+            #     'High': np.array([(((data.pathways[pw]['End-use'].pw_ref_npc_breakdown['El']+data.pathways[pw]['End-use'].pw_ref_npc_breakdown['CO2 cost'])*1)) * data.pathways[pw]['Conversion'].bg_energy_factor]),
+            #     }
+            # ax.plot(x_pw, ref_values, ls='-', marker='d', color='k', zorder=2)
+            # ax.bar(x_ref, ref_values_low, width, color='lightgray', edgecolor='black', hatch='//', label='Reference (low)' if y == 0 else None, zorder=2)
+            # ax.bar(x_ref, ref_values_high, width, color='white', edgecolor='black', hatch='//', label='Reference (high)' if y == 0 else None, zorder=2)
+            # # ax.plot([x_pw, x_ref], [total_values, ref_values], color='black', linewidth=1)
+            
+            # if sum(ref_values_high) > max_lim:
+            #     max_lim = math.ceil(sum(ref_values_high)/50) * 50
+                
+            # i = 0 # counter
+            # bottom_ref = np.zeros(1)
+            # for boolean, ref_dat in ref_data.items():
+            #     p = ax.bar(x_ref, ref_dat, width, label=boolean if x_pw == 0 else None, bottom=bottom_ref, color=ref_colors[i], hatch=ref_hatch[i], edgecolor=ref_edge[i], zorder=2)
+            #     bottom_ref += ref_dat
+            #     i += 1
+            # if sum(ref_data.values()) > max_lim:
+            #     max_lim = math.ceil(sum(ref_data.values())/100) * 100
+            
+            y += 1
+            
+            ax.grid(True,zorder=1, axis='y')
+            ax.set_xticks(x_positions)
+            ax.set_xticklabels(x_labels, rotation=45, ha='center')
+            ax.set_ylim(min_lim,max_lim)
+            # ax.set_ylim(-100,700)
+            if z == 0:
+                ax.set_ylabel('C$_{PW}$ per input biogas [€/MWh]')
+        z += 1
+    plt.legend(loc='upper left')
+    plt.tight_layout()
+    plt.show()
+
+    
+def npc_breakdown_sens(data, uses):
     """
     """
     def get_conv(pw): # function for extracting pw
@@ -2697,7 +2850,7 @@ def npc_breakdown(data, uses):
     plt.tight_layout()
     plt.show()
     
-    
+   
 def energy_breakdown(data, uses):
     """
     """
@@ -2726,7 +2879,7 @@ def energy_breakdown(data, uses):
     plt.grid(True,zorder=1, axis='y')
     
     # For now making all electricity look the same
-    pos_colors = ['seagreen','gold','lemonchiffon','lemonchiffon','lightcoral','sienna']#,'lightseagreen','mediumturquoise']
+    pos_colors = ['seagreen','gold','gold','gold','lightcoral','sienna']#,'lightseagreen','mediumturquoise'] # lemonchiffon for light yellow
     pos_hatch = ['','','///','...','','']
     pos_edge = ['seagreen','gold','gold','gold','lightcoral',None]
     
@@ -2787,6 +2940,128 @@ def energy_breakdown(data, uses):
         
     
 def ems_breakdown(data, uses):
+    """
+    """
+    def get_conv(pw): # function for extracting pw
+        base = pw.split("__")[0]
+        parts = base.split("_")
+        if parts[0] == "smr" and len(parts) > 1 and parts[1] == "el":
+            return "e-smr"
+        elif parts[0] == "smr":
+            return "smr"
+        else:
+            return parts[0]
+    
+    # Define figure
+    n = len(uses)
+    m = 1
+    
+    if n > 4:
+        m = 2
+        n = int(n / 2)
+    fig, axes = plt.subplots(m, n)#, sharex=True, sharey=True)
+    axes = np.array(axes).flatten()
+    # Ensure axes iterable
+    if n == 1:
+        axes = [axes]
+    plt.grid(True,zorder=1, axis='y')
+    
+    pos_colors = ['seagreen','lightcoral','sienna','darkgray','gold']#,'lightgray']#,'lightseagreen','mediumturquoise']
+    pos_hatch = ['','','','','']#,'..']
+    pos_edge = ['seagreen','lightcoral','sienna','darkgray','gold']#,'darkgray']
+    neg_colors = ['darkgray','lightgray']#, 'lightgray','k']
+    neg_hatch = ['//','//',]#,'','']
+    neg_edge = ['gray','gray']#, 'lightgray','k']
+    
+    hgh_el = 1000 # Maximum electricity emission factor
+    # width = 0.5
+    x_labels = []
+    x_positions = []
+    min_lim = 0
+    max_lim = 0
+    z = 0 # ax counter
+    for ax, use in zip(axes, uses):
+        y = 0 # PW counter
+        for pw in data.pathways:
+            if pw.split("__")[2] != use: # Only keep pathways with the chosen utilisation sector
+                continue
+            x_labels.append(get_conv(pw))
+            
+            # Create PW and REF groups
+            group_spacing = 0.6 # distance between pathway groups
+            # bar_offset = 0.4      # distance between pathway and reference bar
+            width = 0.3
+            x_base = y * group_spacing
+            # x_pw = x_base - bar_offset
+            # x_ref = x_base + bar_offset
+            
+            x_positions.append(x_base)
+            
+            ems_data = {
+                'Biogas': data.pathways[pw]['Conversion'].bcmp_biogas,
+                'Conversion heat': data.pathways[pw]['Conversion'].bcmp_heat,
+                'Distribution fuel': data.pathways[pw]['Distribution'].bcmp_fuel,
+                'CDR': data.pathways[pw]['Conversion'].bcmp_cdr + (data.pathways[pw]['End-use'].pw_co2_cdr * 1000 / (data.biogas.bg_ch4_yr*13.9/1000)),
+                'Electricity': data.pathways[pw]['Conversion'].bcmp_el + data.pathways[pw]['Distribution'].bcmp_el + (data.pathways[pw]['End-use'].pw_co2_el * 1000 / (data.biogas.bg_ch4_yr*13.9/1000)),
+                # 'External CO2': data.pathways[pw]['End-use'].pw_ext_co2 * 1000 / (data.biogas.bg_ch4_yr*13.9/1000),
+                # 'Conversion electricity': data.pathways[pw]['Conversion'].bcmp_el,
+                # 'Distribution electricity': data.pathways[pw]['Distribution'].bcmp_el,
+                # 'End-use electricity': data.pathways[pw]['End-use'].pw_co2_el * 1000 / (data.biogas.bg_ch4_yr*13.9/1000),
+                
+                }
+            bottom_pos = np.zeros(1)
+            
+            i = 0 # counter
+            for boolean, ems_dat in ems_data.items():
+                p = ax.bar(x_base, ems_dat, width, label=boolean if x_base == 0 else None, bottom=bottom_pos, color=pos_colors[i], hatch=pos_hatch[i], edgecolor=pos_edge[i], zorder=2)
+                bottom_pos += ems_dat
+                i += 1
+            if sum(ems_data.values()) > max_lim:
+                max_lim = math.ceil(sum(ems_data.values())/100) * 100
+                
+            negative_data = {
+                'Negative emissions': -data.pathways[pw]['Conversion'].bcmp_cdr_neg - (data.pathways[pw]['End-use'].pw_co2_cap * 1000 / (data.biogas.bg_ch4_yr*13.9/1000)), #   
+                # 'Carbon balance (CDR)': (data.pathways[pw]['Conversion'].prod_npc_co2) * data.pathways[pw]['Conversion'].bg_energy_factor, #   
+                # 'Carbon balance (CCU)': (-data.pathways[pw]['End-use'].pw_tot_co2_cost) * data.pathways[pw]['Conversion'].bg_energy_factor, #   
+                # 'Carbon balance (inc)': (- data.pathways[pw]['End-use'].pw_tot_co2_income) * data.pathways[pw]['Conversion'].bg_energy_factor, #   
+                'Avoided emissions': (((-data.pathways[pw]['End-use'].pw_ref_co2_ems * 1000)) / (data.biogas.bg_ch4_yr*13.9/1000)), #   
+                }
+            
+            i = 0 # counter
+            bottom_neg = np.zeros(1)
+            for boolean, neg_data in negative_data.items():
+                p = ax.bar(x_base, neg_data, width, label=boolean if x_base == 0 else None, bottom=bottom_neg, color=neg_colors[i], hatch=neg_hatch[i], edgecolor=neg_edge[i], zorder=2)
+                bottom_neg += neg_data
+                i += 1
+            if sum(negative_data.values()) < min_lim:
+                min_lim = math.floor(sum(negative_data.values())/100) * 100
+
+            # Plot total values as markers
+            # total_values = np.array([data.pathways[pw]['NPC total'] * data.pathways[pw]['Conversion'].bg_energy_factor])
+            total_values = np.array([ems_data['Biogas'] + ems_data['Conversion heat'] + ems_data['Distribution fuel'] + ems_data['CDR'] + ems_data['Electricity'] + sum(negative_data.values())])
+            # ax.plot(x_pw, total_values, ls='', marker='o', color='k', zorder=2)
+            ax.plot(x_base, total_values, ls='', marker='o', color='k', zorder=2)
+            
+            y += 1
+            
+            ax.grid(True,zorder=1, axis='y')
+            ax.set_xticks(x_positions)
+            ax.set_xticklabels(x_labels, rotation=45, ha='center')
+            min_lim = -1000
+            max_lim = 200
+            ax.set_ylim(min_lim,max_lim)
+            ax.set_title(use)
+            # ax.set_yticks([-800,-700,-600,-500,-400,-300,-200,-100,0,100,200])
+            # ax.set_ylim(-100,700)
+            if z == 0:
+                ax.set_ylabel('ems$_{PW}$ per input biogas [kgCO2eq/MWh]')
+        z += 1
+    plt.legend(loc='upper left')
+    plt.tight_layout()
+    plt.show()
+    
+    
+def ems_breakdown_sens(data, uses):
     """
     """
     def get_conv(pw): # function for extracting pw
@@ -2909,9 +3184,6 @@ def ems_breakdown(data, uses):
     plt.legend(loc='upper left')
     plt.tight_layout()
     plt.show()
-    
-    
-    
     
     
     

@@ -24,30 +24,9 @@ How to use:
 
 """
 To do:
-    - Methanation only reducing emissions a little in methanol production, error with CCU?
-        - I don't think emissions from fossil methanol use is considered? (STILL NOT SURE ABOUT THIS FULLY)
-        - Fixed above for cost, but need to calculate emission difference using same method as cost I think!
-    - Efficiency should be defined per unit service somehow
-        - Define fuel consumption for heating and use that for energy/exergy calculations (and costs/emissions)
-        - Determine road distribution fuel consumption for efficiency calculations!
+
     
 Comments:
-    - Heat integration possible for on-site gas production (at demand)?
-        - Also for upgrading before SMR/MP! (i.e. remove certain amount of heat cost/emissions)
-    - Hydrogen/methane storage after conversion may be needed for flexible operation?
-        - If implemented, it should impact distribution, which is now based on higher hourly rates for flex systems
-        - Currently only biogas/biomethane storage before is assumed
-        - Also need to sort out BG storage for technologies where upgrading is not used before conversion (currently assuming a simple factor increase)
-    - Post-conversion storage only necessary for road distribution? Or is it at all?
-    - Could use specific emission for methanol production, now based on CH4 consumption, but some carbon stays in MeOH!
-        - Have done, but emissions will still come then the methanol is used, so going with old method for now
-    - Should there be CCS also in reference system when including for end-use?
-    - For methanol, is CO2 double counted through CAPEX/OPEX and separate DAC cost?
-    - Does the H2flex methanation system even need H2 storage?
-        - Probably, if it's going to match the biogas flow
-        - But, then we should also include H2 compression?
-        
-    UPGRADING DISTRIBUTION COSTS GO DOWN WITH ROAD COMPARED TO GRID???
     
         
 """
@@ -73,7 +52,7 @@ import os
 
 # Consider creating a separate list, and overall run, for the reference technologies?
 # Consider including operational flexibility as part of the conversion technologies instead of backgroud system!
-conversion = ['upgr_as_base','meth_bio_bg_pem_base','smr_gf_bg_base','smr_el_bg_base','mp_pla_base']
+conversion = ['upgr_as_base','meth_bio_bg_pem_base','smr_gf_bm_base','smr_el_bm_base','mp_pla_base']
 
 # Distribution technologies (to be implemented as part of gas infrastructure scenarios)
     # Road: compressed gas (road_cmp), liquefied gas (road_liq)
@@ -96,7 +75,7 @@ gas = ['ch4','h2']
 # Electricity: low intermittency (li), high intermittency (hi) (currently only low/high prices)
 el = ['li']
 # Carbon: less developed low value (low), more developed high value (high)
-carbon = ['hgh']
+carbon = ['low']
 # Location/distance: on-site (ons), short (srt), long (lng) [for on-site, is some transport there needed? either gas or substrate?]
 distance = ['srt']
 # Time: short-term (st), mid-term (mt), long-term (lt)
@@ -118,7 +97,7 @@ opt_pw_dcac_meth = {} # Optimum based on a-CAC
 """ Analysis """
 # Define analysis methodology
 cac_mode = 'opex' # capex/opex
-sens_on = 'yes' # Run sensitivity analysis
+sens_on = 'no' # Run sensitivity analysis
 # Run simulation
 print('Analyzing scenarios')
 for name, scen in scenarios.items():
@@ -328,11 +307,12 @@ for scen in sens_scens:
 # MAKE THIS A COPY OF BIOGAS COST SENSTIVITY BUT FOR CAPEX.
 # MAY NEED TO IMPLEMENT A CAPEX MULTIPLICATION FACTOR THROUGHOUT THE PATHWAY __INIT__ FUNCTIONS!
 
+bg_factor = scenarios['S1'].pathways['upgr_as_base__grid_ext__hdr']['Conversion'].bg_energy_factor
 # Emissions sensitivity
 i = 0
 for scen in sens_scens:
     if sens_scens and sens_on != 'no' and sens_on != 'No':
-        plot.ems_sensitivity_avoided_sub(data=el_ems, scenario=sens_scens[i], uses=sens_use)
+        plot.ems_sensitivity_avoided_sub(data=el_ems, scenario=sens_scens[i], uses=sens_use, bg_factor=bg_factor)
         i += 1
 
 

@@ -47,7 +47,7 @@ class Biogas():
                 self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
                 self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
                 self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
-                self.price = 75 # [€/MWh]
+                self.price = 60 # [€/MWh]
                 self.ems = 50 # [kgCO2eq/MWh]
             elif time == 'lt':
                 self.bg_size = 250 # [Nm3/h]
@@ -64,7 +64,7 @@ class Biogas():
                 self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
                 self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
                 self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
-                self.price = 50 # [€/MWh]
+                self.price = 60 # [€/MWh]
                 self.ems = 50 # [kgCO2eq/MWh]
             elif time == 'lt':
                 self.bg_size = 1500 # [Nm3/h]
@@ -72,7 +72,7 @@ class Biogas():
                 self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
                 self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
                 self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
-                self.price = 50 # [€/MWh]
+                self.price = 60 # [€/MWh]
                 self.ems = 50 # [kgCO2eq/MWh]
         
         # Biogas storage (short- and long-term?)
@@ -108,7 +108,7 @@ class Carbon():
         if scenario == "low":
             if time == 'st':
                 # Gaseous
-                self.co2_value = 100 # [€/tCO2]
+                self.co2_value = 150 # [€/tCO2]
                 self.co2_chain_leakage = 0.01
                 self.co2_cdr_cost = 160 # [€/tCO2]
                 self.co2_cdr_cost_use = 150 # [€/tCO2]
@@ -121,7 +121,7 @@ class Carbon():
                 self.mpc_ems = 0.025 # [tCO2/tMPC]
             elif time == 'lt':
                 # Gaseous
-                self.co2_value = 100 # [€/tCO2]
+                self.co2_value = 150 # [€/tCO2]
                 self.co2_chain_leakage = 0.01
                 self.co2_cdr_cost = 100 # [€/tCO2]
                 self.co2_cdr_cost_use = 80 # [€/tCO2]
@@ -189,32 +189,32 @@ class Electricity():
                 self.price_flex = 30 # [€/MWh]
                 self.price_base = 50 # [€/MWh] Price for non-flexible end-use
                 self.price_balance = 0 # [€/MWx?] Payment for balancing services
-                self.ems = 30 # [kgCO2eq/MWh]
+                self.ems = 25 # [kgCO2eq/MWh]
                 self.flh_flex = 4000 # [hrs/yr]
                 self.bg_st_days_base = 0 # [days]
                 self.bg_st_days_flex = 5 # [days]
             elif time == 'lt':
-                self.price_flex = 25 # [€/MWh]
+                self.price_flex = 30 # [€/MWh]
                 self.price_base = 50 # [€/MWh] Price for non-flexible end-use
                 self.price_balance = 0 # [€/MWx?] Payment for balancing services
-                self.ems = 30 # [kgCO2eq/MWh]
+                self.ems = 25 # [kgCO2eq/MWh]
                 self.flh_flex = 4000 # [hrs/yr]
                 self.bg_st_days_base = 0 # [days]
                 self.bg_st_days_flex = 5 # [days]
         elif scenario == "hi":
             if time == 'st':
-                self.price_flex = 50 # [€/MWh]
-                self.price_base = 100 # [€/MWh] Price for non-flexible end-use
+                self.price_flex = 30 # [€/MWh]
+                self.price_base = 50 # [€/MWh] Price for non-flexible end-use
                 self.price_balance = 0 # [€/MWx?] Payment for balancing services
-                self.ems = 30 # [kgCO2eq/MWh]
+                self.ems = 25 # [kgCO2eq/MWh]
                 self.flh_flex = 4000 # [hrs/yr]
                 self.bg_st_days_base = 0 # [days]
                 self.bg_st_days_flex = 5 # [days]
             elif time == 'lt':
-                self.price_flex = 40 # [€/MWh]
-                self.price_base = 100 # [€/MWh] Price for non-flexible end-use
+                self.price_flex = 30 # [€/MWh]
+                self.price_base = 50 # [€/MWh] Price for non-flexible end-use
                 self.price_balance = 0 # [€/MWx?] Payment for balancing services
-                self.ems = 30 # [kgCO2eq/MWh]
+                self.ems = 25 # [kgCO2eq/MWh]
                 self.flh_flex = 4000 # [hrs/yr]
                 self.bg_st_days_base = 0 # [days]
                 self.bg_st_days_flex = 5 # [days]
@@ -251,12 +251,12 @@ class Gas():
         elif scenario == "h2":
             # Included distribution technologies in hydrogen scenario
             self.scen = 'h2'
-            self.ch4_dist = ['road_cmp']
+            self.ch4_dist = ['road_liq']
             self.h2_dist = ['grid_ext']
         elif scenario == "nan":
             # Included distribution technologies in no grid scenario
             self.scen = 'nan'
-            self.ch4_dist = ['road_cmp']
+            self.ch4_dist = ['road_liq']
             self.h2_dist = ['road_cmp']
             
             
@@ -342,7 +342,7 @@ class DAC():
             self.cost = 100 # [€/tCO2]
             self.el = 0 # [kWh/tCO2]
         elif time == 'lt':
-            self.cost = 50 # [€/tCO2]
+            self.cost = 200 # [€/tCO2]
             self.el = 0 # [kWh/tCO2]
 
 
@@ -553,6 +553,8 @@ class Scenario():
         for conv_name, conv_cls in self.conversions.items():
             for dist_name, dist_cls in self.distributions.items():
                 for use_name, use_cls in self.end_uses.items():
+                    # Create dataframe for storing process data
+                    supply_chain = pd.DataFrame
                     # Skip infeasible pathway combinations
                     if conv_cls.gas_type == 'ch4' and dist_name == 'grid_ref': # Refurbished methane grid not investigated
                         continue
@@ -592,6 +594,7 @@ class Scenario():
                     deli_nci_life = pw_conv.prod_nci_life + pw_dist.dist_nci_life
                     deli_bcmp_prod = pw_conv.bcmp_prod + pw_dist.bcmp_prod
                     # Calculate carbon abatement cost for end use and substitution cost for alternative low-carbon pathway
+                    test_gas = pw_conv.gas_yr
                     pw_use.carbon_abatement(pw_conv.gas_type, deli_lcoe, deli_nci, pw_conv.bg_eff, deli_npc, deli_nci_life, pw_conv.gas_yr, self.lifetime, self.electricity.price_base, pw_dist.p_o, self.carbon)
                     total_lcoe = deli_lcoe
                     total_nci =  deli_nci
@@ -599,11 +602,15 @@ class Scenario():
                     total_nci_life = deli_nci_life
                     total_bcmp_prod = deli_bcmp_prod
                     e_pw, e_bd, __, __, __ = kpi.pw_eff(bg_in=self.biogas.bg_ch4_yr*13.9, g_ot=pw_conv.gas_yr_en, c_el=pw_conv.el_cons_yr, c_ht=pw_conv.ht_cons_yr, d_el=pw_dist.el_cons_yr, d_fl=pw_dist.fuel_cons_yr, u_el=pw_use.el_yr, service=pw_use.service, use=use_name)
+                    # Store initial process data
+                    sc_data = kpi.supplychain(pw_conv, pw_dist, pw_use)
+                    # Run alternatives
                     pw_use.competitiveness(self.alternatives)
                     # Store pathway data
                     pathway = f"{conv_name}__{dist_name}__{use_name}"
                     self.pathways[pathway] = {
                         'LCOE': total_lcoe,
+                        'SC data': sc_data,
                         'LCOX': pw_use.pw_lcox,
                         'NPC deli': deli_npc,
                         'NPC total': pw_use.pw_npc,

@@ -11,6 +11,7 @@ Script containing key performance indicator (KPI) calculations.
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import matplotlib.patches as mpatches
 
 def lcoe(energy, capex, opex, income, disc_cost, disc_years, lt, dr):
@@ -280,7 +281,46 @@ def prep_ep_cv_data(scenario_data, use):
     
     
     
+def supplychain(conv, dist, use):
+    """
     
+
+    Parameters
+    ----------
+    conv : TYPE
+        DESCRIPTION.
+    dist : TYPE
+        DESCRIPTION.
+    use : TYPE
+        DESCRIPTION.
+
+    Returns
+    -------
+    None.
+
+    """
+    sc_data = pd.DataFrame(columns=['Parameter','Value'])
+    # Conversion data
+    sc_data.loc[len(sc_data)] = ['Conv el.',conv.el_cons_yr/8000]
+    sc_data.loc[len(sc_data)] = ['Conv heat.',conv.ht_cons_yr/8000]
+    sc_data.loc[len(sc_data)] = ['Conv gas',conv.gas_yr/8000]
+    sc_data.loc[len(sc_data)] = ['Conv CO2 cap',conv.co2_cap_yr/8000]
+    sc_data.loc[len(sc_data)] = ['Conv CO2 lost',conv.co2_ems_bio_yr/8000]
+    sc_data.loc[len(sc_data)] = ['Conv eff',conv.out_eff*100]
+    sc_data.loc[len(sc_data)] = ['Conv ems',conv.prod_ems_tot/8000]
+    # Distribution data
+    sc_data.loc[len(sc_data)] = ['Dist el.',dist.el_cons_yr/8000]
+    sc_data.loc[len(sc_data)] = ['Dist fuel',dist.fuel_cons_yr/8000]
+    sc_data.loc[len(sc_data)] = ['Dist ems',dist.dist_ems_tot/8000]
+    # End-use data
+    sc_data.loc[len(sc_data)] = ['Use el',use.el_cons_yr/8000]
+    sc_data.loc[len(sc_data)] = ['Service',use.service/8000*1000]
+    sc_data.loc[len(sc_data)] = ['Avoided CO2',use.ref_annual_co2_emissions/8000*1000]
+    sc_data.loc[len(sc_data)] = ['Captured CO2',use.annual_co2_cap/8000*1000]
+    sc_data.loc[len(sc_data)] = ['External CO2',use.annual_co2_demand/8000*1000]
+    sc_data.loc[len(sc_data)] = ['Use ems',(use.annual_el_emissions+use.annual_cdr_emissions)/8000*1000]
+    
+    return sc_data
     
     
     
