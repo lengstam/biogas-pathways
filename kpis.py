@@ -314,7 +314,7 @@ def supplychain(conv, dist, use):
     sc_data.loc[len(sc_data)] = ['Dist ems',dist.dist_ems_tot/8000]
     # End-use data
     sc_data.loc[len(sc_data)] = ['Use el',use.el_cons_yr/8000]
-    sc_data.loc[len(sc_data)] = ['Service',use.service/8000*1000]
+    sc_data.loc[len(sc_data)] = ['Service',use.service/8000]
     sc_data.loc[len(sc_data)] = ['Avoided CO2',use.ref_annual_co2_emissions/8000*1000]
     sc_data.loc[len(sc_data)] = ['Captured CO2',use.annual_co2_cap/8000*1000]
     sc_data.loc[len(sc_data)] = ['External CO2',use.annual_co2_demand/8000*1000]

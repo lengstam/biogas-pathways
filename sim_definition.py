@@ -202,16 +202,19 @@ scen_plot = ['Scenario 1','Scenario 2','Scenario 3','Scenario 4'] # Define speci
 # plot.lcoe_breakdown_single(scenarios, scen_plot, pw_plot)
 
 # Breakdown plots
-for scen in scen_plot: # Bar chart for NPC breakdown. Separated based on scenarios and end-use. Included reference as a line
-    name = 'S'+scen.split(' ')[1]
+# for scen in scen_plot: # Bar chart for NPC breakdown. Separated based on scenarios and end-use. Included reference as a line
+    # name = 'S'+scen.split(' ')[1]
     # plot.npc_breakdown(data=scenarios[name], uses=end_uses)
-for scen in scen_plot: # Bar chart for energy breakdown. Separated based on scenarios and end-use
-    name = 'S'+scen.split(' ')[1]
+npc_data = plot.npc_breakdown_comb(data_ref=scenarios['S1'], data_pro=scenarios['S4'], uses=end_uses) 
+# for scen in scen_plot: # Bar chart for energy breakdown. Separated based on scenarios and end-use
+    # name = 'S'+scen.split(' ')[1]
     # plot.energy_breakdown(data=scenarios[name], uses=end_uses) 
-for scen in scen_plot: # Bar chart for emissions breakdown. Separated based on scenarios and end-use. Included reference as a line
-    name = 'S'+scen.split(' ')[1]
+plot.energy_breakdown_comb(data_ref=scenarios['S1'], data_pro=scenarios['S4'], uses=end_uses) 
+# for scen in scen_plot: # Bar chart for emissions breakdown. Separated based on scenarios and end-use. Included reference as a line
+    # name = 'S'+scen.split(' ')[1]
     # plot.ems_breakdown(data=scenarios[name], uses=end_uses) 
-     
+ems_data = plot.ems_breakdown_comb(data_ref=scenarios['S1'], data_pro=scenarios['S4'], uses=end_uses) 
+
 
 # Plot scenario matrix for selected end-use
 # plot.scenario_matrix_techs(results_lcca, 'hdr', '')
@@ -227,13 +230,15 @@ for scen in scen_plot: # Bar chart for emissions breakdown. Separated based on s
 # flex_comp = kpi.flex_comp(scenarios, plot='yes')
 
 # Sensitivity analysis/break-even values
-sens_kpi = 'LCCA'
+sens_kpi = 'NPC diff'
 sens_use = end_uses
-sens_scens = ['Scenario 1','Scenario 2','Scenario 3','Scenario 4']
+sens_scens = ['Scenario 1','Scenario 4']
 ep_breakeven = pd.DataFrame()
 cv_breakeven = pd.DataFrame()
 bg_sens = pd.DataFrame()
 el_ems = pd.DataFrame()
+el_price = pd.DataFrame()
+c_value = pd.DataFrame()
 alt_cacs = pd.DataFrame()
 alt_lcoe = pd.DataFrame()
 alt_lcoe_npc = pd.DataFrame()
@@ -250,25 +255,25 @@ for scen in scenarios: # Run sensitivity analysis for all scenarios
         use_count = 1
         for uses in sens_use:
             print(f"Conducting sensitivity analysis on scenario {scen_count}/{len(sens_scens)}, end use {use_count}/{len(sens_use)}", end="\r", flush=True)
-            scenarios[scen].sensitivity_ep_cv(uses=[uses], kpi=sens_kpi, ep_min=0, ep_max=200, cv_min=0, cv_max=500, bg_min=0, bg_max=100, cac_mode=cac_mode) 
-            ep_cv_breakeven[scenarios[scen].name] = scenarios[scen].total_sens   
+            # scenarios[scen].sensitivity_ep_cv(uses=[uses], kpi=sens_kpi, ep_min=0, ep_max=200, cv_min=0, cv_max=500, bg_min=0, bg_max=100, cac_mode=cac_mode) 
+            # ep_cv_breakeven[scenarios[scen].name] = scenarios[scen].total_sens   
             # ep_breakeven = pd.concat([ep_breakeven, scenarios[scen].be_ep_value])
             # cv_breakeven = pd.concat([cv_breakeven, scenarios[scen].be_cv_value])
-            scenarios[scen].sensitivity_bg(uses=[uses], kpi=sens_kpi, ep_min=0, ep_max=200, cv_min=0, cv_max=500, bg_min=0, bg_max=100, cac_mode=cac_mode) 
+            scenarios[scen].sensitivity_bg(uses=[uses], kpi=sens_kpi, ep_min=0, ep_max=200, cv_min=0, cv_max=750, bg_min=0, bg_max=100, cac_mode=cac_mode) 
             bg_sens = pd.concat([bg_sens, scenarios[scen].bg_sens])
             # alt_path = next((p for p in scenarios[scen].pathways if p.split("__")[-1] == uses), None)
             # alt_cacs = pd.concat([alt_cacs, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_el], 'e-H2': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_elz], 'e-CH4': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_meth]})])
             alt_lcoe = pd.concat([alt_lcoe, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].electricity.price_base], 'e-H2': [scenarios[scen].alternatives['elz_h2'].prod_lcoe], 'e-CH4': [scenarios[scen].alternatives['e-ch4'].prod_lcoe]})])
             use_count += 1
             # NPC sensitivity
-            scenarios[scen].sensitivity_ep_cv(uses=[uses], kpi='NPC diff', ep_min=0, ep_max=200, cv_min=0, cv_max=500, bg_min=0, bg_max=100, cac_mode=cac_mode) 
+            scenarios[scen].sensitivity_ep_cv(uses=[uses], kpi='NPC diff', ep_min=0, ep_max=200, cv_min=0, cv_max=750, bg_min=0, bg_max=100, cac_mode=cac_mode) 
             # bg_sens_npc = pd.concat([bg_sens, scenarios[scen].bg_sens])
             # alt_path_npc = next((p for p in scenarios[scen].pathways if p.split("__")[-1] == uses), None)
             # alt_cacs = pd.concat([alt_cacs, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_el], 'e-H2': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_elz], 'e-CH4': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_meth]})])
             # alt_lcoe_npc = pd.concat([alt_lcoe_npc, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].electricity.price_base], 'e-H2': [scenarios[scen].alternatives['elz_h2'].prod_lcoe], 'e-CH4': [scenarios[scen].alternatives['e-ch4'].prod_lcoe]})])
             ep_cv_breakeven_npc[scenarios[scen].name] = scenarios[scen].total_sens   
             # Avoided CO2 sensitivity (shouldn't be needed since no variation)
-            scenarios[scen].sensitivity_ep_cv(uses=[uses], kpi='Avoided CO2', ep_min=0, ep_max=200, cv_min=0, cv_max=500, bg_min=0, bg_max=100, cac_mode=cac_mode) 
+            scenarios[scen].sensitivity_ep_cv(uses=[uses], kpi='Avoided CO2', ep_min=0, ep_max=200, cv_min=0, cv_max=750, bg_min=0, bg_max=100, cac_mode=cac_mode) 
             # bg_sens_co2 = pd.concat([bg_sens, scenarios[scen].bg_sens])
             # alt_path_co2 = next((p for p in scenarios[scen].pathways if p.split("__")[-1] == uses), None)
             # alt_cacs = pd.concat([alt_cacs, pd.DataFrame(data={'Scenario': [scenarios[scen].name], 'EL': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_el], 'e-H2': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_elz], 'e-CH4': [scenarios[scen].pathways[alt_path]['End-use'].alt_cac_meth]})])
@@ -278,6 +283,12 @@ for scen in scenarios: # Run sensitivity analysis for all scenarios
             scenarios[scen].ems_sens(kpi='Avoided CO2', ems_min=0, ems_max=1000, cac_mode=cac_mode)
             el_ems = pd.concat([el_ems, scenarios[scen].em_sens])
             # alt_ems = pd.concat([alt_ems, scenarios[scen].em_sens_alt])
+            # EP sensitivity
+            scenarios[scen].sensitivity_ep(uses=[uses], kpi='NPC diff', ep_min=0, ep_max=200, cv_min=0, cv_max=750, bg_min=0, bg_max=100, cac_mode=cac_mode) 
+            el_price = pd.concat([el_price, scenarios[scen].ep_sens])
+            # CV sensitivity
+            scenarios[scen].sensitivity_cv(uses=[uses], kpi='NPC diff', ep_min=0, ep_max=200, cv_min=0, cv_max=750, bg_min=0, bg_max=100, cac_mode=cac_mode) 
+            c_value = pd.concat([c_value, scenarios[scen].cv_sens])
 
         scen_count += 1
 # Electricity price conversion switches
@@ -290,33 +301,34 @@ for scen in scenarios: # Run sensitivity analysis for all scenarios
 for scen in sens_scens:
     if sens_on == 'no' or sens_on == 'No':
         continue
-    plot.ep_cv_breakeven_grid_tot(scenario_data=ep_cv_breakeven_npc[scen], uses=sens_use, kpi_label='NPC diff')
+    # plot.ep_cv_breakeven_grid_tot(scenario_data=ep_cv_breakeven_npc[scen], uses=sens_use, kpi_label='NPC diff')
     # plot.ep_cv_breakeven_grid_tot_pareto(scenario_data=ep_cv_breakeven[scen], cost_data=ep_cv_breakeven_npc[scen], ems_data=ep_cv_breakeven_co2[scen], uses=sens_use, kpi_label=sens_kpi)
 # Pareto plots with EP-CV scenarios
 ep_cv_cases = [(50,100),(100, 100),(50, 200),(100, 200)] # [Low E, Low C], [High E, Low C], [Low E, High C], [High E, High C]
 for scen in sens_scens:
     if sens_on == 'no' or sens_on == 'No':
         continue
-    plot.pareto_plot_hybrid(scenario_data=ep_cv_breakeven[scen], cost_data=ep_cv_breakeven_npc[scen], ems_data=ep_cv_breakeven_co2[scen], uses=sens_use, ep_cv_cases=ep_cv_cases, bg_energy_factor=scenarios['S1'].pathways['upgr_as_base__grid_ext__hdr']['Conversion'].bg_energy_factor)
+    
+    plot.pareto_plot_hybrid(cost_data=ep_cv_breakeven_npc[scen], ems_data=ep_cv_breakeven_co2[scen], uses=sens_use, ep_cv_cases=ep_cv_cases, bg_energy_factor=scenarios['S1'].pathways['upgr_as_base__grid_ext__hdr']['Conversion'].bg_energy_factor, bm_in=scenarios['S1'].biogas.bg_ch4_yr*13.9/1000*25)
 # Biogas cost (line chart showing CAC for different conversions and fix line for alternative CAC?)
+bg_factor = scenarios['S1'].pathways['upgr_as_base__grid_ext__hdr']['Conversion'].bg_energy_factor
 # plot.bg_sensitivity_cca(data=bg_sens, scenario=sens_scens[0], use=sens_use, alts=alt_cacs)
 for scen in sens_scens:
     if sens_scens and sens_on != 'no' and sens_on != 'No':
-        plot.bg_sensitivity_lcoe(data=bg_sens, scenario=sens_scens[0], use=sens_use[0], alts=alt_lcoe, split='yes')
-# Technology CAPEX (line chart showing CAC for different conversions and fix line for alternative CAC?)
-# MAKE THIS A COPY OF BIOGAS COST SENSTIVITY BUT FOR CAPEX.
-# MAY NEED TO IMPLEMENT A CAPEX MULTIPLICATION FACTOR THROUGHOUT THE PATHWAY __INIT__ FUNCTIONS!
+        plot.bg_sensitivity_npc(data=bg_sens, scenario=sens_scens[0], use=sens_use[0], bg_factor=bg_factor)
 
-bg_factor = scenarios['S1'].pathways['upgr_as_base__grid_ext__hdr']['Conversion'].bg_energy_factor
 # Emissions sensitivity
 i = 0
 for scen in sens_scens:
     if sens_scens and sens_on != 'no' and sens_on != 'No':
-        plot.ems_sensitivity_avoided_sub(data=el_ems, scenario=sens_scens[i], uses=sens_use, bg_factor=bg_factor)
+        plot.ems_sensitivity_avoided_sub(data=el_ems, scenario=sens_scens[i], uses=sens_use, bg_factor=scenarios['S1'].biogas.bg_ch4_yr*13.9/1000*25)
+        plot.ep_sensitivity_avoided_sub(data=el_price, scenario=sens_scens[i], uses=sens_use, bg_factor=bg_factor)
+        plot.cv_sensitivity_avoided_sub(data=c_value, scenario=sens_scens[i], uses=sens_use, bg_factor=bg_factor)
         i += 1
 
-
-
+# Other sensitivity plots
+plot.cc_sens() # CO2 capture rate
+plot.mpc_sens() # MPC value
 
 
 

@@ -208,7 +208,19 @@ class Upgrading():
         self.prod_npc_co2 = kpi.npc(capex=0, opex=0, income=self.cdr_inc, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100)
         self.prod_npc_bp = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100)
         self.prod_npc_mpc = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100)
-
+        # Net present cost per BG
+        self.prod_npc_bg = kpi.npc(capex=self.capex+self.bg_st_capex, opex=self.opex_tot+self.bg_cost+self.bg_st_opex+self.cdr_cost, income=self.cdr_inc, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_no_cdr_bg = kpi.npc(capex=self.capex+self.bg_st_capex, opex=self.opex_tot+self.bg_cost+self.bg_st_opex, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/1000) * self.bg_energy_factor
+        self.prod_cdr_npc_bg = kpi.npc(capex=0, opex=0, income=self.cdr_inc, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_bg_bg = kpi.npc(capex=self.bg_st_capex, opex=self.bg_cost+self.bg_st_opex, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_tech_bg = kpi.npc(capex=self.capex, opex=self.opex, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_heat_bg = kpi.npc(capex=0, opex=self.heat_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_el_bg = kpi.npc(capex=0, opex=self.el_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_cdr_bg = kpi.npc(capex=0, opex=self.cdr_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_co2_bg = kpi.npc(capex=0, opex=0, income=self.cdr_inc, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_bp_bg = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_mpc_bg = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        
     def emissions(self, el_ems, carbon):
         """
         Calculates operational emissions and negative and/or avoided emissions.
@@ -478,7 +490,18 @@ class Methanation():
         self.prod_npc_co2 = kpi.npc(capex=0, opex=self.co2_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100)
         self.prod_npc_bp = kpi.npc(capex=0, opex=0, income=self.elz.o2_income, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100)
         self.prod_npc_mpc = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100)
-
+        # Net present cost per BG
+        self.prod_npc_bg = kpi.npc(capex=self.reac_capex+self.bg_st_capex+self.elz.capex, opex=self.reac_opex_tot+self.bg_cost+self.bg_st_opex+self.elz.opex_tot+self.co2_cost, income=self.elz.o2_income, disc_cost=self.elz.stack_rep_cost, disc_years=self.elz.stack_rep_yrs, lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_cdr_npc_bg = kpi.npc(capex=0, opex=0, income=self.cdr_inc, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_bg_bg = kpi.npc(capex=self.bg_st_capex, opex=self.bg_cost+self.bg_st_opex, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_tech_bg = kpi.npc(capex=self.reac_capex+self.elz.capex, opex=self.reac_opex+self.elz.opex, income=0, disc_cost=self.elz.stack_rep_cost, disc_years=self.elz.stack_rep_yrs, lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_heat_bg = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_el_bg = kpi.npc(capex=0, opex=self.reac_el_cost+self.elz.el_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_cdr_bg = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_co2_bg = kpi.npc(capex=0, opex=self.co2_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_bp_bg = kpi.npc(capex=0, opex=0, income=self.elz.o2_income, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_mpc_bg = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        
     def emissions(self, el_ems, carbon):
         """
         Calculates operational emissions and negative and/or avoided emissions.
@@ -999,6 +1022,18 @@ class Reforming():
         self.prod_npc_co2 = kpi.npc(capex=0, opex=0, income=self.cdr_inc, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100)
         self.prod_npc_bp = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100)
         self.prod_npc_mpc = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100)
+        # Net present cost per BG
+        self.prod_npc_bg = kpi.npc(capex=self.capex+self.bg_st_capex+upgr_capex, opex=self.opex_tot+self.bg_cost+self.bg_st_opex+self.cdr_cost+upgr_opex, income=self.cdr_inc, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_no_cdr_bg = kpi.npc(capex=self.capex+self.bg_st_capex+upgr_capex, opex=self.opex_tot+self.bg_cost+self.bg_st_opex+upgr_opex, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_cdr_npc_bg = kpi.npc(capex=0, opex=0, income=self.cdr_inc, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_bg_bg = kpi.npc(capex=self.bg_st_capex, opex=self.bg_cost+self.bg_st_opex, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_tech_bg = kpi.npc(capex=self.capex+upgr_capex, opex=self.opex+upgr_opex-upgr_el-self.heat_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_heat_bg = kpi.npc(capex=0, opex=self.heat_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_el_bg = kpi.npc(capex=0, opex=self.el_cost+upgr_el, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_cdr_bg = kpi.npc(capex=0, opex=self.cdr_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_co2_bg = kpi.npc(capex=0, opex=0, income=self.cdr_inc, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_bp_bg = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_mpc_bg = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
 
     def emissions(self, el_ems, carbon):
         """
@@ -1081,7 +1116,7 @@ class Pyrolysis():
                 self.mpc_yield = 3.1 # [kgC/kgH2]
             elif time == 'lt':
                 self.h2_yield = 0.24 # [kgH2/kgCH4]
-                self.capex_cost = 105600 # [€/(kgH2/h)]
+                self.capex_cost = 111000 #105600 # [€/(kgH2/h)]
                 self.capex_ref = 1000 # [kgH2/h]
                 self.sf = 1
                 self.sf_flex = 0.7
@@ -1213,6 +1248,18 @@ class Pyrolysis():
         self.prod_npc_co2 = kpi.npc(capex=0, opex=0, income=self.cdr_inc, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100)
         self.prod_npc_bp = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100)
         self.prod_npc_mpc = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100)
+        # Net present cost per BG
+        self.prod_npc_bg = kpi.npc(capex=self.capex+self.bg_st_capex+self.upgr.capex, opex=self.opex_tot+self.upgr.opex_tot+self.bg_cost+self.bg_st_opex+self.cdr_cost_co2+self.cdr_cost_mpc, income=self.cdr_inc_co2+self.cdr_inc_mpc, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_no_cdr_bg = kpi.npc(capex=self.capex+self.bg_st_capex+self.upgr.capex, opex=self.opex_tot+self.upgr.opex_tot+self.bg_cost+self.bg_st_opex, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_cdr_npc_bg = kpi.npc(capex=0, opex=0, income=self.cdr_inc, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_bg_bg = kpi.npc(capex=self.bg_st_capex, opex=self.bg_cost+self.bg_st_opex, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_tech_bg = kpi.npc(capex=self.capex+self.upgr.capex, opex=self.opex+self.upgr.opex_tot-self.upgr.el_cost-self.heat_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_heat_bg = kpi.npc(capex=0, opex=self.heat_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_el_bg = kpi.npc(capex=0, opex=self.el_cost+self.upgr.el_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_cdr_bg = kpi.npc(capex=0, opex=self.cdr_cost_co2+self.cdr_cost_mpc, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_co2_bg = kpi.npc(capex=0, opex=0, income=self.cdr_inc, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_bp_bg = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
+        self.prod_npc_mpc_bg = kpi.npc(capex=0, opex=0, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * self.bg_energy_factor
 
     def emissions(self, el_ems, carbon):
         """
@@ -1452,7 +1499,7 @@ class Road():
             print(f"{tech} is not a valid road distribution technology.")
             
                 
-    def economics(self, gas_type, mode, gas_hr, gas_yr, el_price, bg_flh, flh, p_i, lifetime, discount):
+    def economics(self, gas_type, mode, gas_hr, gas_yr, el_price, bg_flh, flh, p_i, lifetime, discount, bg_factor):
         """
         Calculating distribution costs.
         
@@ -1521,7 +1568,11 @@ class Road():
             # Net present cost
             self.dist_npc = kpi.npc(capex=self.capex, opex=self.opex_tot+self.dist_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) # [€]
             self.dist_npc_el = kpi.npc(capex=0, opex=self.el_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) # [€]
-
+            # Net present cost per BG
+            self.dist_npc_tech_bg = kpi.npc(capex=self.capex, opex=self.opex_tot-self.el_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * bg_factor # [€]
+            self.dist_npc_el_bg = kpi.npc(capex=0, opex=self.el_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * bg_factor # [€]
+            self.dist_npc_road_bg = kpi.npc(capex=0, opex=self.dist_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * bg_factor # [€]
+            
         elif gas_type == 'h2':
             if self.tech == 'cmp' and self.dist != 'ons': # Compression
                 self.n_gas = gas_hr * (1000 / 2) / 3600 # [mol/s]
@@ -1559,6 +1610,11 @@ class Road():
             # Net present cost
             self.dist_npc = kpi.npc(capex=self.capex, opex=self.opex_tot+self.dist_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) # [€]
             self.dist_npc_el = kpi.npc(capex=0, opex=self.el_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) # [€]
+            # Net present cost per BG
+            self.dist_npc_tech_bg = kpi.npc(capex=self.capex, opex=self.opex_tot-self.el_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * bg_factor # [€]
+            self.dist_npc_el_bg = kpi.npc(capex=0, opex=self.el_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * bg_factor # [€]
+            self.dist_npc_road_bg = kpi.npc(capex=0, opex=self.dist_cost, income=0, disc_cost=0, disc_years=[], lt=lifetime, dr=discount/100) * bg_factor # [€]
+        
         # For efficiency calculations
         self.el_cons_yr = self.el_yr
         if self.gas_type == 'ch4':
@@ -1784,7 +1840,7 @@ class Grid():
         else:
             print(f"{tech} is not a valid road distribution technology.")
         
-    def economics(self, gas_type, mode, gas_hr, gas_yr, el_price, bg_flh, flh, p_i, lifetime, discount):
+    def economics(self, gas_type, mode, gas_hr, gas_yr, el_price, bg_flh, flh, p_i, lifetime, discount, bg_factor):
         """
         Calculating grid distribution costs.
         
@@ -1855,6 +1911,9 @@ class Grid():
             self.dist_npc_pip = self.capex_cost_pip_ch4 * self.distance * 1000
             self.dist_npc = self.dist_npc_cmp + self.dist_npc_inj + self.dist_npc_pip
             self.dist_npc_el = kpi.npc(0, self.el_cost, 0, 0, [], self.cmp_lifetime, self.discount/100)
+            # Net present cost per BG
+            self.dist_npc_el_bg = kpi.npc(0, self.el_cost, 0, 0, [], self.cmp_lifetime, self.discount/100) * bg_factor
+            self.dist_npc_tech_bg = (self.dist_npc - self.dist_npc_el) * bg_factor
             # For efficiency calculations
             self.el_cons_yr = self.el_yr
             self.fuel_cons_yr = 0
@@ -1898,6 +1957,9 @@ class Grid():
             self.dist_npc_pip = self.capex_cost_pip_h2 * self.distance * 1000
             self.dist_npc = self.dist_npc_cmp + self.dist_npc_inj + self.dist_npc_pip
             self.dist_npc_el = kpi.npc(0, self.el_cost, 0, 0, [], self.cmp_lifetime, self.discount/100)
+            # Net present cost per BG
+            self.dist_npc_el_bg = kpi.npc(0, self.el_cost, 0, 0, [], self.cmp_lifetime, self.discount/100) * bg_factor
+            self.dist_npc_tech_bg = (self.dist_npc - self.dist_npc_el) * bg_factor
         # For efficiency calculations
         self.el_cons_yr = self.el_yr
         self.fuel_cons_yr = 0
@@ -1969,15 +2031,15 @@ class Trucks():
         self.discount = 8 # [%]
         if time == 'st':
             # Fuel
-            self.diesel_cons = 34 # [l/100km]
+            self.diesel_cons = 33 # [l/100km]
             self.diesel_price = 1 # [€/l]
-            self.ch4_cons = 370 # [kWh/100km]
-            self.h2_cons = 270 # [kWh/100km]
+            self.ch4_cons = 400 # [kWh/100km]
+            self.h2_cons = 280 # [kWh/100km]
             self.el_cons = 130 # [kWh/100km]
             # Truck
-            self.ice_truck_capex = 120000 # [€]
-            self.ch4_truck_capex = 180000 # [€]
-            self.h2_truck_capex = 370000 # [€]
+            self.ice_truck_capex = 130000 # [€]
+            self.ch4_truck_capex = 310000 # [€]
+            self.h2_truck_capex = 360000 # [€]
             self.bev_truck_capex = 350000 # [€]
             self.ice_truck_opex = 2.5 # [%]
             self.ch4_truck_opex = 2.5 # [%]
@@ -2002,14 +2064,14 @@ class Trucks():
             self.chrg_el = 0 # [kWh/kWhel]
         elif time == 'lt':
             # Fuel
-            self.diesel_cons = 30 # [l/100km]
+            self.diesel_cons = 33 # [l/100km]
             self.diesel_price = 1 # [€/l]
             self.ch4_cons = 300 # [kWh/100km]
             self.h2_cons = 220 # [kWh/100km]
             self.el_cons = 120 # [kWh/100km]
             # Truck
             self.ice_truck_capex = 130000 # [€]
-            self.ch4_truck_capex = 150000 # [€]
+            self.ch4_truck_capex = 300000 # [€]
             self.h2_truck_capex = 150000 # [€]
             self.bev_truck_capex = 180000 # [€]
             self.ice_truck_opex = 2.5 # [%]
@@ -2289,7 +2351,7 @@ class Trucks():
     #     if self.gas_type == 'ch4':
     
     
-    def competitiveness(self, alts):
+    def competitiveness(self, alts, bg_factor):
         """
         Comparing pathway performance to reference low-carbon alternatives.
         For heavy-duty vehicles, battery electric vehicles (BEVs) are considered,
@@ -2328,6 +2390,7 @@ class Trucks():
         self.pw_ref_ems = self.ref_ems
         self.pw_npc = self.tot_npc
         self.pw_npc_breakdown = {'Truck':self.truck_cost, 'Fuel':self.alt_npc, 'El':self.tot_el_cost}
+        self.pw_npc_breakdown_bg = {'El':self.tot_el_cost*bg_factor, 'Truck':self.truck_cost*bg_factor, 'CO2 ext':self.tot_co2_cost*bg_factor, 'CDR':self.tot_cdr_cost*bg_factor, 'CO2 inc':self.tot_co2_income*bg_factor, 'Sub':self.ref_npc*bg_factor}
         self.pw_use_capex = self.use_capex
         self.pw_tot_el_cost = self.tot_el_cost
         self.pw_tot_co2_income = self.tot_co2_income
@@ -3109,7 +3172,7 @@ class Ammonia():
         self.service = self.annual_nh3
         
         
-    def competitiveness(self, alts):
+    def competitiveness(self, alts, bg_factor):
         """
         Calculating abatement cost difference compared to reference low-carbon alternative.
         
@@ -3148,6 +3211,7 @@ class Ammonia():
         self.pw_alt_npc = self.alt_npc
         self.pw_npc = self.tot_npc
         self.pw_npc_breakdown = {'Fuel':self.pw_alt_npc, 'El':self.tot_el_cost, 'CDR':self.tot_cdr_cost, 'CO2 inc.':self.tot_co2_income}
+        self.pw_npc_breakdown_bg = {'El':self.tot_el_cost*bg_factor, 'Truck':self.use_capex*bg_factor, 'CO2 ext':self.tot_co2_cost*bg_factor, 'CDR':self.tot_cdr_cost*bg_factor, 'CO2 inc':self.tot_co2_income*bg_factor, 'Sub':self.ref_npc*bg_factor}
         self.pw_use_capex = self.use_capex
         self.pw_tot_el_cost = self.tot_el_cost
         self.pw_tot_co2_income = self.tot_co2_income
@@ -3479,7 +3543,7 @@ class Methanol():
         self.el_yr = self.annual_el_cons
         self.service = self.annual_meoh
         
-    def competitiveness(self, alts):
+    def competitiveness(self, alts, bg_factor):
         """
         Calculating abatement cost difference compared to reference low-carbon alternative.
         
@@ -3523,6 +3587,7 @@ class Methanol():
         self.pw_tot_co2_income = self.tot_co2_income
         self.pw_tot_co2_cost = self.tot_co2_cost
         self.pw_npc_breakdown = {'Fuel':self.pw_alt_npc, 'El':self.tot_el_cost, 'CDR':self.tot_cdr_cost, 'CO2 cost':self.tot_co2_cost, 'CO2 inc.':self.tot_co2_income}
+        self.pw_npc_breakdown_bg = {'El':self.tot_el_cost*bg_factor, 'Truck':self.use_capex*bg_factor, 'CO2 ext':self.tot_co2_cost*bg_factor, 'CDR':self.tot_cdr_cost*bg_factor, 'CO2 inc':self.tot_co2_income*bg_factor, 'Sub':self.ref_npc*bg_factor}
         self.pw_ref_npc = self.ref_npc
         self.pw_ref_npc_breakdown = {'CAPEX': 0, 'Fuel':self.ref_tot_meoh_cost, 'El':self.ref_tot_el_cost, 'CDR':self.ref_tot_cdr_cost, 'CO2 cost':self.ref_tot_co2_cost}
         self.pw_lcca = self.lcca

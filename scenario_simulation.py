@@ -55,7 +55,7 @@ class Biogas():
                 self.bg_co2_hr = self.bg_size * self.bg_co2_frac / 0.0224 # [mol/h]
                 self.bg_ch4_yr = self.bg_ch4_hr * self.bg_flh * 16 / 1000 # [kg/yr]
                 self.bg_co2_yr = self.bg_co2_hr * self.bg_flh * 44 / 1000 # [kg/yr]
-                self.price = 75 # [€/MWh]
+                self.price = 60 # [€/MWh]
                 self.ems = 50 # [kgCO2eq/MWh]
         elif scenario == "lrg":
             if time == 'st':
@@ -111,7 +111,7 @@ class Carbon():
                 self.co2_value = 150 # [€/tCO2]
                 self.co2_chain_leakage = 0.01
                 self.co2_cdr_cost = 160 # [€/tCO2]
-                self.co2_cdr_cost_use = 150 # [€/tCO2]
+                self.co2_cdr_cost_use = 160 # [€/tCO2]
                 self.co2_ems = 0.055 # [tCO2/tCO2eq]
                 self.co2_ems_use = 0.055 # [tCO2/tCO2eq]
                 # Solid
@@ -124,14 +124,14 @@ class Carbon():
                 self.co2_value = 150 # [€/tCO2]
                 self.co2_chain_leakage = 0.01
                 self.co2_cdr_cost = 100 # [€/tCO2]
-                self.co2_cdr_cost_use = 80 # [€/tCO2]
-                self.co2_ems = 0.045 # [tCO2/tCO2eq]
-                self.co2_ems_use = 0.045 # [tCO2/tCO2eq]
+                self.co2_cdr_cost_use = 100 # [€/tCO2]
+                self.co2_ems = 0.055 # [tCO2/tCO2eq]
+                self.co2_ems_use = 0.055 # [tCO2/tCO2eq]
                 # Solid
                 self.mpc_value = self.co2_value * 44/12 # [€/tMPC]
                 self.mpc_chain_leakage = 0.1 # Assuming soil storage
-                self.mpc_cdr_cost = 40 # [€/tMPC] 
-                self.mpc_ems = 0.01 # [tCO2/tMPC]
+                self.mpc_cdr_cost = 45 # [€/tMPC] 
+                self.mpc_ems = 0.025 # [tCO2/tMPC]
         elif scenario == "hgh":
             if time == 'st':
                 # Gaseous
@@ -574,7 +574,7 @@ class Scenario():
                     # Create a copy of distribution class for the specific pathway
                     pw_dist = copy.deepcopy(dist_cls)
                     # Calculate distribution cost
-                    pw_dist.economics(pw_conv.gas_type, pw_conv.mode, pw_conv.gas_hr, pw_conv.gas_yr, self.electricity.price_base, self.biogas.bg_flh, self.electricity.flh_flex, pw_conv.p_out, self.lifetime, self.discount)
+                    pw_dist.economics(pw_conv.gas_type, pw_conv.mode, pw_conv.gas_hr, pw_conv.gas_yr, self.electricity.price_base, self.biogas.bg_flh, self.electricity.flh_flex, pw_conv.p_out, self.lifetime, self.discount, pw_conv.bg_energy_factor)
                     # Calculate distribution climate impact
                     pw_dist.emissions(self.electricity.ems, self.biogas)
                     # Create a copy of distribution class for the specific pathway
@@ -605,7 +605,7 @@ class Scenario():
                     # Store initial process data
                     sc_data = kpi.supplychain(pw_conv, pw_dist, pw_use)
                     # Run alternatives
-                    pw_use.competitiveness(self.alternatives)
+                    pw_use.competitiveness(self.alternatives, pw_conv.bg_energy_factor)
                     # Store pathway data
                     pathway = f"{conv_name}__{dist_name}__{use_name}"
                     self.pathways[pathway] = {
@@ -621,6 +621,8 @@ class Scenario():
                         'NPC breakdown MWh (low)': np.round((np.array([pw_conv.prod_npc_bg, pw_conv.prod_npc_tech, pw_dist.dist_npc-pw_dist.dist_npc_el, pw_use.pw_use_capex, pw_conv.prod_npc_cdr+pw_use.pw_tot_cdr_cost, pw_conv.prod_npc_el+pw_dist.dist_npc_el+pw_use.pw_tot_el_cost, pw_conv.prod_npc_bp, pw_use.pw_tot_co2_cost, pw_conv.prod_npc_co2-pw_use.pw_tot_co2_income]) * pw_conv.bg_energy_factor), 2), #[Biogas, conversion tech, distribution (non-el), use CAPEX, CDR, el, O2, CO2 purchase] #pw_use.pw_npc_breakdown,
                         'NPC breakdown MWh (high)': np.round((np.array([pw_conv.prod_npc_bg, pw_conv.prod_npc_tech, pw_dist.dist_npc-pw_dist.dist_npc_el, pw_use.pw_use_capex, pw_conv.prod_npc_cdr+pw_use.pw_tot_cdr_cost, (pw_conv.prod_npc_el+pw_dist.dist_npc_el+pw_use.pw_tot_el_cost)*2, pw_conv.prod_npc_bp, pw_use.pw_tot_co2_cost, (pw_conv.prod_npc_co2-pw_use.pw_tot_co2_income)*2]) * pw_conv.bg_energy_factor), 2), #[Biogas, conversion tech, distribution (non-el), use CAPEX, CDR, el, O2, CO2 purchase] #pw_use.pw_npc_breakdown,
                         'NPC ref breakdown': pw_use.pw_ref_npc_breakdown,
+                        'NPC breakdown BG': pw_use.pw_npc_breakdown_bg,
+                        'Ems breakdown tot': {'Biogas':pw_conv.bcmp_biogas, 'Heat':pw_conv.bcmp_heat, 'El':pw_conv.bcmp_el, 'CDR conv':pw_conv.bcmp_cdr, 'CDR conv neg':-pw_conv.bcmp_cdr_neg, 'Dist el':pw_dist.bcmp_el, 'Dist fuel':pw_dist.bcmp_fuel, 'Use el':pw_use.annual_el_emissions*1000 / (self.biogas.bg_ch4_yr*13.9/1000), 'Use CDR':pw_use.annual_cdr_emissions*1000 / (self.biogas.bg_ch4_yr*13.9/1000), 'Use stored':-pw_use.pw_co2_cap*1000/ (self.biogas.bg_ch4_yr*13.9/1000), 'Sub':-pw_use.pw_ref_co2_ems*1000/ (self.biogas.bg_ch4_yr*13.9/1000)},
                         'Energy per service': e_pw,
                         'Energy breakdown': e_bd,
                         'NCI': total_nci,
@@ -873,6 +875,21 @@ class Scenario():
                 # if key not in self.be_ep[eu]:
                     # self.be_ep[eu][key] = {}   # Prepare a sub-dictionary for electricity price
                 self.be_ep[eu][key] = (min_key, min_val)
+
+        # Convert dictionary to dataframe for simpler plotting         
+        rows = []
+        for use_key, em_key in self.total_be_ep.items():
+            # Extract biogas price from key string
+            use = use_key
+            # bg = map(int, bg_key.replace("EP:", ""))
+            for em_factor, conversion in em_key.items():
+                 
+                for tech, kpis in conversion.items():
+                    row = {'Scenario': self.name, 'End-use': use_key, 'Electricity price': em_factor, 'Conversion': tech, f'{kpi}': kpis}
+                # row.update(metrics)  # add KPI columns
+                    rows.append(row)
+
+        self.ep_sens = pd.DataFrame(rows)
 
         # Analyze break-even point for each end-use
         be_ep_list = []
@@ -1145,6 +1162,21 @@ class Scenario():
                 if use_name not in self.be_cv:
                     self.be_cv[eu] = {}   # Prepare a sub-sub-dictionary for end-use
                 self.be_cv[eu][key] = (min_key, min_val)
+
+        # Convert dictionary to dataframe for simpler plotting         
+        rows = []
+        for use_key, em_key in self.total_be_cv.items():
+            # Extract biogas price from key string
+            use = use_key
+            # bg = map(int, bg_key.replace("EP:", ""))
+            for em_factor, conversion in em_key.items():
+                 
+                for tech, kpis in conversion.items():
+                    row = {'Scenario': self.name, 'End-use': use_key, 'Carbon value': em_factor, 'Conversion': tech, f'{kpi}': kpis}
+                # row.update(metrics)  # add KPI columns
+                    rows.append(row)
+
+        self.cv_sens = pd.DataFrame(rows)
 
         # Analyze break-even point for each end-use
         be_cv_list = []
